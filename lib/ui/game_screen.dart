@@ -622,23 +622,32 @@ class _GameScreenState extends State<GameScreen> {
           children: [
             SafeArea(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+                // Der Tastenblock geht fast bis an den Rand (alle Spalten gleich breiter),
+                // Kopf und Karten behalten ihren Abstand.
+                padding: const EdgeInsets.fromLTRB(2.5, 6, 2.5, 10),
                 child: Column(
                   children: [
-                    _header(),
-                    if (_soVisible) _singleOutBar(),
-                    if (_skipVisible) _skipBar(),
-                    const SizedBox(height: 8),
-                    _activeCard(shown, darts),
-                    const SizedBox(height: 8),
-                    if (e is CricketGame)
-                      _CricketTable(game: e as CricketGame, current: shown)
-                    else if (e.n > 1)
-                      _others(shown),
-                    const SizedBox(height: 8),
-                    _turnRow(darts),
-                    const SizedBox(height: 8),
-                    _hintBar(),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 11.5),
+                      child: Column(
+                        children: [
+                          _header(),
+                          if (_soVisible) _singleOutBar(),
+                          if (_skipVisible) _skipBar(),
+                          const SizedBox(height: 8),
+                          _activeCard(shown, darts),
+                          const SizedBox(height: 8),
+                          if (e is CricketGame)
+                            _CricketTable(game: e as CricketGame, current: shown)
+                          else if (e.n > 1)
+                            _others(shown),
+                          const SizedBox(height: 8),
+                          _turnRow(darts),
+                          const SizedBox(height: 8),
+                          _hintBar(),
+                        ],
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     Expanded(
                       child: AnimatedOpacity(
