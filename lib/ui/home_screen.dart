@@ -107,7 +107,7 @@ class _HomeScreenState extends State<HomeScreen> {
           target: () => rectOf(_kX01),
           icon: Icons.adjust_rounded,
           title: 'X01',
-          text: 'Das klassische Match: 301, 501 oder 701, mit Legs oder Sets – auch gegen Bots.',
+          text: 'Das klassische Match: 301, 501 oder 701, mit Legs oder Sets – auch gegen Bots. Die Waschmaschine (5, 20, 1) trägst du mit einer Taste ein.',
         ),
         CoachStep(
           target: () => rectOf(_kTour),
@@ -131,7 +131,7 @@ class _HomeScreenState extends State<HomeScreen> {
           target: () => rectOf(_kLink),
           icon: Icons.wifi_tethering_rounded,
           title: 'Handys koppeln',
-          text: 'Online per Raum-Code – auch mit iPhones im Browser und von verschiedenen Orten – oder im WLAN ohne Internet. Ein Tablet wird zur Anzeige an der Wand, im Turnier spielt jedes Handy auf seiner eigenen Scheibe.',
+          text: 'Online per Raum-Code – auch mit iPhones im Browser und von verschiedenen Orten – oder im WLAN ohne Internet. Ein Tablet wird zur Anzeige an der Wand, im Turnier spielt jedes Handy auf seiner eigenen Scheibe. Die Host-Rolle kannst du jederzeit an ein anderes Gerät übergeben.',
         ),
         CoachStep(
           target: () => rectOf(_kStats),

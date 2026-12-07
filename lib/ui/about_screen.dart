@@ -9,13 +9,19 @@ import '../data/storage.dart';
 import 'logo.dart';
 import 'theme.dart';
 
-const appVersion = '3.2.1';
+const appVersion = '3.3.0';
 
 /// Android versionCode (muss zu pubspec.yaml passen) – für den Update-Vergleich mit dem Server.
-const appBuild = 22;
+const appBuild = 23;
 
 /// Neuerungen je Version (neueste zuerst).
 const changelog = <String, List<(IconData, String, String)>>{
+  '3.3.0': [
+    (Icons.swap_horiz_rounded, 'Host übergeben', 'Im Koppeln-Fenster: ein anderes Gerät führt den Raum weiter – online mit gleichem Code, Spiel und Turnier gehen mit'),
+    (Icons.local_laundry_service_rounded, 'Waschmaschine', 'Neue Taste unter der 50 trägt 5, 20 und 1 ein – mit eigener Schleuder-Animation'),
+    (Icons.rotate_right_rounded, 'Anwurf immer reihum', 'Auch zu Beginn eines neuen Sets beginnt der Nächste – nie zweimal derselbe'),
+    (Icons.speed_rounded, 'Average bei allen', 'Auch Spieler, die gerade nicht dran sind, zeigen ihren Leg-Average'),
+  ],
   '3.2.1': [
     (Icons.swipe_rounded, 'iPhone: Wischen beendet kein Spiel', 'Das Spiel verlässt du nur noch über den Pfeil oben links'),
   ],

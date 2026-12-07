@@ -19,6 +19,8 @@ class Keypad extends StatefulWidget {
     this.spec = const InputSpec.full(),
     this.color,
     this.enabled = true,
+    this.onWasher,
+    this.washerEnabled = true,
   });
 
   final void Function(int field, int mult) onDart;
@@ -27,6 +29,11 @@ class Keypad extends StatefulWidget {
   final InputSpec spec;
   final Color? color;
   final bool enabled;
+
+  /// Waschmaschinen-Taste (5, 20, 1 in einer Aufnahme). Null = keine Taste.
+  /// Sie sitzt unter der 50; Double und Triple werden dafür schmaler.
+  final VoidCallback? onWasher;
+  final bool washerEnabled;
 
   @override
   State<Keypad> createState() => _KeypadState();
@@ -96,15 +103,60 @@ class _KeypadState extends State<Keypad> {
     );
   }
 
-  Widget _toggles() => SizedBox(
-        height: 52 + gap,
-        child: Row(
-          children: [
-            _toggleBtn('Double', 2, C.dbl, const Color(0xFF06150D)),
-            _toggleBtn('Triple', 3, C.trp, const Color(0xFF2A1203)),
-          ],
+  Widget _toggles({bool washer = false}) {
+    final toggles = [
+      _toggleBtn('Double', 2, C.dbl, const Color(0xFF06150D)),
+      _toggleBtn('Triple', 3, C.trp, const Color(0xFF2A1203)),
+    ];
+    return SizedBox(
+      height: 52 + gap,
+      child: washer
+          ? Row(
+              children: [
+                // Gleiche Aufteilung wie oben: 4 Zahlenspalten, rechts die Spalte mit 0/25/50.
+                Expanded(flex: 4, child: Row(children: toggles)),
+                Expanded(child: _washerKey()),
+              ],
+            )
+          : Row(children: toggles),
+    );
+  }
+
+  /// Waschmaschine: trägt 5, 20 und 1 als ganze Aufnahme ein (nur vor dem ersten Pfeil).
+  Widget _washerKey() {
+    final on = widget.enabled && widget.washerEnabled && _mult == 1;
+    final tone = C.text;
+    return Padding(
+      padding: const EdgeInsets.all(gap / 2),
+      child: Key3(
+        semantics: 'Waschmaschine: 5, 20 und 1 eintragen',
+        enabled: on,
+        onTap: () {
+          if (!on) return;
+          Haptics.medium();
+          widget.onWasher!();
+        },
+        color: C.surface3,
+        borderColor: on ? C.line : C.border,
+        radius: 16,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.local_laundry_service_rounded, size: 24, color: tone),
+                Text('5·20·1',
+                    style: TextStyle(
+                        fontSize: 10, fontWeight: FontWeight.w800, color: C.muted2, fontFeatures: tabular)),
+              ],
+            ),
+          ),
         ),
-      );
+      ),
+    );
+  }
 
   Widget _titleBar(String text, Color tone) => Padding(
         padding: const EdgeInsets.all(gap / 2),
@@ -295,7 +347,7 @@ class _KeypadState extends State<Keypad> {
           ),
         ),
         if (locked == null)
-          _toggles()
+          _toggles(washer: widget.onWasher != null)
         else
           _titleBar(
             widget.spec.title ?? (locked == 2 ? 'Nur Doubles' : 'Nur Triples'),

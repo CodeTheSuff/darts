@@ -107,7 +107,6 @@ class X01Game extends GameEngine {
     stats = List.generate(n, (_) => X01Stats());
     stuck = List.filled(n, 0);
     legStarter = cur;
-    setStarter = cur;
   }
 
   final int start;
@@ -126,7 +125,6 @@ class X01Game extends GameEngine {
   /// Insgesamt gewonnene Legs im Match.
   late List<int> legsTotal;
   int legsPlayed = 0;
-  late int setStarter;
   late List<int> legDarts;
   late List<int> turnsInLeg;
   late List<X01Stats> stats;
@@ -297,12 +295,10 @@ class X01Game extends GameEngine {
       // Neues Leg: wieder Double Out
       singleOutLeg = false;
       singleOutOffered = false;
-      if (setWon) {
-        setStarter = (setStarter + 1) % n;
-        legStarter = setStarter;
-      } else {
-        legStarter = (legStarter + 1) % n;
-      }
+      // Anwurf geht immer reihum, auch über Set-Grenzen hinweg: Wer das letzte Leg
+      // begonnen hat, beginnt nie auch das nächste (früher startete ein neues Set
+      // beim Set-Starter + 1, das konnte derselbe Spieler wie im letzten Leg sein).
+      legStarter = (legStarter + 1) % n;
       roundStarter = legStarter;
       endTurn(ev, next: legStarter);
       return;
@@ -332,6 +328,9 @@ class X01Game extends GameEngine {
     final c = celebrationForScore(sum);
     if (c != null) {
       ev.celebration = c;
+      ev.celebrationValue = sum;
+    } else if (isWashingMachine(turn)) {
+      ev.celebration = Celebration.washingMachine;
       ev.celebrationValue = sum;
     }
   }

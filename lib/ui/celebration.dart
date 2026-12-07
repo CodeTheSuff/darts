@@ -9,7 +9,7 @@ import '../models/dart.dart';
 import 'dartboard.dart';
 import 'theme.dart';
 
-enum CelebrationKind { ton, ton40, max180, highFinish, legWon, match }
+enum CelebrationKind { ton, ton40, max180, highFinish, legWon, match, washingMachine }
 
 CelebrationKind kindOf(Celebration c) => switch (c) {
       Celebration.ton => CelebrationKind.ton,
@@ -17,6 +17,7 @@ CelebrationKind kindOf(Celebration c) => switch (c) {
       Celebration.max180 => CelebrationKind.max180,
       Celebration.highFinish => CelebrationKind.highFinish,
       Celebration.legWon => CelebrationKind.legWon,
+      Celebration.washingMachine => CelebrationKind.washingMachine,
     };
 
 /// Jubel-Ton zur Animation (null = keiner, weil die eigenen Ansagen ihn ersetzen).
@@ -38,6 +39,7 @@ String _cheer(CelebrationKind k) => switch (k) {
       CelebrationKind.highFinish => 'finish',
       CelebrationKind.legWon => 'leg',
       CelebrationKind.match => 'win',
+      CelebrationKind.washingMachine => 'leg',
     };
 
 class _Burst {
@@ -102,6 +104,7 @@ class _CelebrationOverlayState extends State<CelebrationOverlay> with SingleTick
     CelebrationKind.highFinish => 4.3,
     CelebrationKind.legWon => 3.1,
     CelebrationKind.match => 4.4,
+    CelebrationKind.washingMachine => 4.6,
   };
 
   late final AnimationController _c = AnimationController(
@@ -210,6 +213,9 @@ class _CelebrationOverlayState extends State<CelebrationOverlay> with SingleTick
         return [
           _Burst(0.3, board, 55, 0.9, [col, Colors.white], 1),
         ];
+      case CelebrationKind.washingMachine:
+        // Schaum statt Funken: die Blasen malt [_BubblePainter].
+        return const [];
       case CelebrationKind.match:
         return [
           for (var i = 0; i < 6; i++)
@@ -243,6 +249,7 @@ class _CelebrationOverlayState extends State<CelebrationOverlay> with SingleTick
       CelebrationKind.highFinish => 'HIGH FINISH',
       CelebrationKind.legWon => 'LEG GEWONNEN',
       CelebrationKind.match => 'MATCH GEWONNEN',
+      CelebrationKind.washingMachine => 'WASCHMASCHINE',
     };
   }
 
@@ -266,8 +273,10 @@ class _CelebrationOverlayState extends State<CelebrationOverlay> with SingleTick
           final boardSize = min(size.width * 0.74, 320.0);
           final accent = switch (widget.kind) {
             CelebrationKind.max180 || CelebrationKind.highFinish => C.gold,
+            CelebrationKind.washingMachine => _WasherPainter.water,
             _ => widget.color,
           };
+          final washer = widget.kind == CelebrationKind.washingMachine;
 
           return Stack(
             fit: StackFit.expand,
@@ -289,7 +298,7 @@ class _CelebrationOverlayState extends State<CelebrationOverlay> with SingleTick
               Opacity(
                 opacity: fadeOut,
                 child: CustomPaint(
-                  painter: _ParticlePainter(_bursts, _particles, t),
+                  painter: washer ? _BubblePainter(t) : _ParticlePainter(_bursts, _particles, t),
                 ),
               ),
               Transform.translate(
@@ -311,6 +320,12 @@ class _CelebrationOverlayState extends State<CelebrationOverlay> with SingleTick
                             ),
                           ),
                           const SizedBox(height: 18),
+                          if (washer)
+                            Transform.scale(
+                              scale: 0.5 + 0.5 * pop,
+                              child: _WashingMachine(t: t, size: boardSize, darts: widget.darts, color: widget.color),
+                            )
+                          else
                           Transform.rotate(
                             angle: (1 - pop) * -0.5,
                             child: Transform.scale(
@@ -503,4 +518,263 @@ class _ParticlePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ParticlePainter old) => old.t != t;
+}
+
+/// Frontlader für die „Waschmaschine“ (20, 5, 1): Im Bullauge schleudert die Scheibe
+/// mit den drei Pfeilen, das Wasser schwappt, die Maschine wackelt im Schleudergang.
+class _WashingMachine extends StatelessWidget {
+  const _WashingMachine({required this.t, required this.size, required this.darts, required this.color});
+  final double t;
+  final double size;
+  final List<Dart> darts;
+  final Color color;
+
+  /// Drehzahl in Umdrehungen pro Sekunde: anlaufen, ab 1,2 s schleudern, ab 3,4 s auslaufen.
+  static double _rps(double x) => x < 1.2
+      ? 0.4 + 2.2 * Curves.easeIn.transform(x / 1.2)
+      : x < 3.4
+          ? 2.6
+          : 2.6 - 2.3 * Curves.easeOut.transform(((x - 3.4) / 1.0).clamp(0.0, 1.0));
+
+  /// Drehwinkel zur Zeit [t] (Summe der Drehzahl, damit es beim Beschleunigen nicht springt).
+  static double angle(double t) {
+    const step = 1 / 120;
+    var a = 0.0;
+    for (var x = 0.0; x < t; x += step) {
+      a += _rps(x) * step;
+    }
+    return a * 2 * pi;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = size;
+    final h = size * 1.12;
+    final spin = t > 1.2 && t < 3.6;
+    final wobble = spin ? Offset(sin(t * 47) * 2.2, cos(t * 39) * 1.6) : Offset.zero;
+    final panelH = h * _WasherPainter.panel;
+    final door = w * _WasherPainter.door;
+    final drum = door * 0.80;
+    return Transform.translate(
+      offset: wobble,
+      child: SizedBox(
+        width: w,
+        height: h,
+        child: Stack(
+          children: [
+            Positioned.fill(child: CustomPaint(painter: _WasherPainter(t, color))),
+            Positioned(
+              left: (w - drum) / 2,
+              top: panelH + (h - panelH - drum) / 2,
+              child: ClipOval(
+                child: SizedBox(
+                  width: drum,
+                  height: drum,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Transform.rotate(
+                        angle: -angle(t),
+                        child: Dartboard(size: drum * 0.94, darts: darts, color: color),
+                      ),
+                      Positioned.fill(child: CustomPaint(painter: _WaterPainter(t))),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Gehäuse, Bedienleiste und Türring der Waschmaschine.
+class _WasherPainter extends CustomPainter {
+  _WasherPainter(this.t, this.accent);
+  final double t;
+  final Color accent;
+
+  static const water = Color(0xFF4FC3F7);
+
+  /// Anteil der Bedienleiste an der Höhe und Türdurchmesser im Verhältnis zur Breite.
+  static const panel = 0.19;
+  static const door = 0.70;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final body = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(w * 0.08));
+    canvas.drawRRect(
+      body,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFF4F6F8), Color(0xFFC3CAD0)],
+        ).createShader(Offset.zero & size),
+    );
+    canvas.drawRRect(
+        body,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = const Color(0xFF8C969E));
+    // Bedienleiste
+    final panelH = h * panel;
+    canvas.drawLine(
+        Offset(w * 0.04, panelH),
+        Offset(w * 0.96, panelH),
+        Paint()
+          ..color = const Color(0xFF9AA4AC)
+          ..strokeWidth = 2);
+    // Waschmittelschublade
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(
+            Rect.fromLTWH(w * 0.07, panelH * 0.28, w * 0.28, panelH * 0.44), const Radius.circular(4)),
+        Paint()..color = const Color(0xFFDDE2E6));
+    // Display: Start → Schleudern → Ende
+    final disp = Rect.fromLTWH(w * 0.42, panelH * 0.24, w * 0.26, panelH * 0.52);
+    canvas.drawRRect(RRect.fromRectAndRadius(disp, const Radius.circular(4)), Paint()..color = const Color(0xFF15202A));
+    final tp = TextPainter(
+      text: TextSpan(
+        text: t < 1.2 ? '5·20·1' : t < 3.6 ? '1400' : 'ENDE',
+        style: TextStyle(
+            color: water, fontFamily: numFont, fontSize: panelH * 0.36, fontWeight: FontWeight.w800, fontFeatures: tabular),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: disp.width);
+    tp.paint(canvas, disp.center - Offset(tp.width / 2, tp.height / 2));
+    // Drehknopf mit Zeiger in Spielerfarbe
+    final knob = Offset(w * 0.83, panelH * 0.5);
+    final kr = panelH * 0.30;
+    canvas.drawCircle(knob, kr, Paint()..color = const Color(0xFFB7C0C7));
+    canvas.drawCircle(
+        knob,
+        kr,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..color = const Color(0xFF7E8890));
+    final ka = -pi / 2 + t.clamp(0.0, 1.0) * 2.2;
+    canvas.drawLine(
+        knob,
+        knob + Offset(cos(ka), sin(ka)) * kr * 0.8,
+        Paint()
+          ..color = accent
+          ..strokeWidth = 3
+          ..strokeCap = StrokeCap.round);
+    // Türring und dunkle Trommel
+    final d = w * door;
+    final c = Offset(w / 2, panelH + (h - panelH) / 2);
+    canvas.drawCircle(c, d / 2, Paint()..color = const Color(0xFF9EA8B0));
+    canvas.drawCircle(
+        c,
+        d / 2,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = const Color(0xFF6E7880));
+    canvas.drawCircle(
+        c,
+        d / 2 * 0.90,
+        Paint()
+          ..shader = const RadialGradient(colors: [Color(0xFF5B6770), Color(0xFF242B30)])
+              .createShader(Rect.fromCircle(center: c, radius: d / 2)));
+  }
+
+  @override
+  bool shouldRepaint(_WasherPainter old) => old.t != t;
+}
+
+/// Schwappendes Wasser mit Schaumkrone und Glanz auf dem Bullauge.
+class _WaterPainter extends CustomPainter {
+  _WaterPainter(this.t);
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    // Wasserstand: einlaufen, beim Schleudern sinken, am Ende abpumpen.
+    final fill = t < 1.0
+        ? 0.42 * Curves.easeOut.transform(t / 1.0)
+        : t < 3.6
+            ? 0.42 - 0.14 * Curves.easeInOut.transform(((t - 1.0) / 0.8).clamp(0.0, 1.0))
+            : 0.28 * (1 - ((t - 3.6) / 0.8).clamp(0.0, 1.0));
+    if (fill > 0.005) {
+      final level = h * (1 - fill);
+      final amp = h * (t < 3.6 ? 0.05 : 0.02);
+      double y(double x) =>
+          level + sin(x / w * 2 * pi * 1.3 + t * 7) * amp + sin(x / w * 2 * pi * 2.7 - t * 5) * amp * 0.4;
+      final path = Path()..moveTo(0, h);
+      for (var x = 0.0; x <= w; x += 4) {
+        path.lineTo(x, y(x));
+      }
+      path
+        ..lineTo(w, h)
+        ..close();
+      canvas.drawPath(path, Paint()..color = _WasherPainter.water.withValues(alpha: 0.45));
+      final foam = Paint()..color = Colors.white.withValues(alpha: 0.85);
+      final rnd = Random(7);
+      for (var i = 0; i < 14; i++) {
+        final x = (i / 13) * w + sin(t * 3 + i) * 6;
+        canvas.drawCircle(Offset(x, y(x) - 2), 3 + rnd.nextDouble() * 5, foam);
+      }
+    }
+    canvas.drawArc(
+      Rect.fromLTWH(w * 0.12, h * 0.12, w * 0.76, h * 0.76),
+      pi * 1.05,
+      pi * 0.45,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * 0.05
+        ..strokeCap = StrokeCap.round
+        ..color = Colors.white.withValues(alpha: 0.28),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_WaterPainter old) => old.t != t;
+}
+
+/// Seifenblasen, die über den ganzen Bildschirm aufsteigen.
+class _BubblePainter extends CustomPainter {
+  _BubblePainter(this.t);
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rnd = Random(26);
+    for (var i = 0; i < 46; i++) {
+      final start = 0.3 + rnd.nextDouble() * 3.4;
+      final life = 1.6 + rnd.nextDouble() * 1.6;
+      final x0 = rnd.nextDouble();
+      final r = 5 + rnd.nextDouble() * 16;
+      final drift = 0.03 + rnd.nextDouble() * 0.05;
+      final phase = rnd.nextDouble() * 2 * pi;
+      final dt = t - start;
+      if (dt < 0 || dt > life) continue;
+      final k = dt / life;
+      final pos = Offset(
+        (x0 + sin(dt * 2.4 + phase) * drift) * size.width,
+        size.height * (1.02 - k * 0.95),
+      );
+      final a = (k < 0.15 ? k / 0.15 : 1.0) * (1 - Curves.easeIn.transform(k));
+      canvas.drawCircle(pos, r, Paint()..color = _WasherPainter.water.withValues(alpha: 0.10 * a));
+      canvas.drawCircle(
+          pos,
+          r,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.4
+            ..color = Colors.white.withValues(alpha: 0.55 * a));
+      canvas.drawCircle(
+          pos + Offset(-r * 0.35, -r * 0.35), r * 0.18, Paint()..color = Colors.white.withValues(alpha: 0.7 * a));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BubblePainter old) => old.t != t;
 }

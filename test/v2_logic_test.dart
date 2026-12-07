@@ -50,13 +50,13 @@ void main() {
       expect(g.legsTotal, [2, 0]);
     });
 
-    test('Anwurf wechselt pro Set', () {
+    test('Anwurf geht auch über Set-Grenzen reihum', () {
       final g = sets();
       checkLeg(g); // Leg 1: Anna beginnt
       miss(g); // Leg 2: Ben beginnt, wirft Null
       checkLeg(g); // Anna gewinnt Set 1
-      // Set 2: Ben beginnt (Set-Starter wechselt)
-      expect(g.cur, 1);
+      // Set 2: Anna beginnt – Ben hat das letzte Leg angeworfen (seit 3.3.0 immer reihum).
+      expect(g.cur, 0);
     });
 
     test('Match gewonnen nach First to X Sets', () {

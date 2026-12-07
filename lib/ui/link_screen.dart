@@ -844,7 +844,16 @@ class _LinkScreenState extends State<LinkScreen> {
       ),
       SectionTitle('Verbunden', trailing: l.peerCount == 0 ? '1 Gerät' : '${l.peerCount + 1} Geräte'),
       _deviceTile('${Store.deviceName} (${Link.lanSupported ? 'dieses Handy' : 'dieses Gerät'}, Host)', host: true),
-      for (final n in l.peerNames) _deviceTile(n),
+      for (final p in l.peers) _deviceTile(p.viewer ? '${p.name} · Anzeige' : p.name, peer: p),
+      if (l.peers.any((p) => !p.viewer))
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 2, 4, 6),
+          child: Text(
+            'Mit „Host übergeben“ führt ein anderes Gerät den Raum weiter (z. B. wenn hier der Akku leer wird). '
+            'Laufendes Spiel und Turnier gehen mit, alle Geräte verbinden sich von selbst neu.',
+            style: TextStyle(color: C.muted2, fontSize: 12),
+          ),
+        ),
       if (l.peerCount == 0)
         Padding(
           padding: const EdgeInsets.all(12),
@@ -1044,9 +1053,9 @@ class _LinkScreenState extends State<LinkScreen> {
     );
   }
 
-  Widget _deviceTile(String name, {bool host = false}) => Container(
+  Widget _deviceTile(String name, {bool host = false, LinkPeer? peer}) => Container(
     margin: const EdgeInsets.only(bottom: 6),
-    padding: const EdgeInsets.all(12),
+    padding: EdgeInsets.fromLTRB(12, peer != null && !peer.viewer ? 4 : 12, 4, peer != null && !peer.viewer ? 4 : 12),
     decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(14)),
     child: Row(
       children: [
@@ -1055,9 +1064,55 @@ class _LinkScreenState extends State<LinkScreen> {
         Expanded(
           child: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
         ),
+        if (peer != null && !peer.viewer)
+          TextButton.icon(
+            onPressed: _handingOver ? null : () => _handOver(peer),
+            icon: const Icon(Icons.swap_horiz_rounded, size: 20),
+            label: const Text('Host übergeben'),
+          ),
       ],
     ),
   );
+
+  bool _handingOver = false;
+
+  /// Host-Rolle an ein verbundenes Gerät abgeben (mit Rückfrage).
+  Future<void> _handOver(LinkPeer p) async {
+    if (!p.canHost) {
+      await showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Host übergeben'),
+          content: Text('„${p.name}“ hat eine ältere App. Für die Übergabe brauchen alle Geräte '
+              'mindestens Version 3.3.0 – bitte dort zuerst aktualisieren.'),
+          actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
+        ),
+      );
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        icon: const Icon(Icons.swap_horiz_rounded, size: 36),
+        title: const Text('Host übergeben?'),
+        content: Text('„${p.name}“ wird Host und führt ${l.isOnline ? 'den Online-Raum (gleicher Code)' : 'einen eigenen WLAN-Raum'} '
+            'weiter. Das laufende Spiel und ein offenes Turnier gehen mit.\n\n'
+            'Dieses Gerät und alle anderen verbinden sich danach automatisch mit „${p.name}“ – ohne neue Freigabe.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Abbrechen')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Übergeben')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _handingOver = true);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final err = await LinkCoordinator.handOver(p.device);
+    if (mounted) setState(() => _handingOver = false);
+    messenger?.showSnackBar(SnackBar(
+      content: Text(err ?? 'Host an „${p.name}“ übergeben – dieses Gerät verbindet sich jetzt dorthin.'),
+    ));
+  }
 
   Widget _leaveButton(String label) => SizedBox(
     height: 52,

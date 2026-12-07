@@ -455,6 +455,17 @@ class _GameScreenState extends State<GameScreen> {
     _throw(Dart.thrown(field, mult));
   }
 
+  /// Waschmaschine: 5, 20 und 1 als ganze Aufnahme. Endet die Aufnahme vorher
+  /// (z. B. Bust), werden die restlichen Pfeile nicht mehr eingetragen.
+  void _washer() {
+    if (ctl.botTurn || _busy || e.finished || e.turn.isNotEmpty) return;
+    final p = e.cur;
+    for (final f in const [5, 20, 1]) {
+      if (_busy || e.finished || e.cur != p) break;
+      _throw(Dart.thrown(f, 1));
+    }
+  }
+
   void _throw(Dart d, {bool fromBot = false}) {
     if (_busy || e.finished) return;
     _handleEvent(ctl.throwDart(d));
@@ -641,6 +652,8 @@ class _GameScreenState extends State<GameScreen> {
                           onUndo: _undo,
                           canUndo: ctl.canUndo && !_busy,
                           enabled: !_busy && !e.finished && !ctl.botTurn,
+                          onWasher: e is X01Game ? _washer : null,
+                          washerEnabled: e.turn.isEmpty,
                         ),
                       ),
                     ),
@@ -1012,7 +1025,30 @@ class _GameScreenState extends State<GameScreen> {
               ),
             ],
           ),
-          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: _scoreText(e.mainValue(i), 30)),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: FittedBox(
+                    fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: _scoreText(e.mainValue(i), 30)),
+              ),
+              // Average auch bei den Wartenden (wie rechts in der Karte am Wurf).
+              if (e.cardStat(i) case final stat? when e.legsToWin != null || !(e.subLine(i) ?? '').contains(stat))
+                Padding(
+                  padding: const EdgeInsets.only(left: 6, bottom: 5),
+                  child: Text(
+                    stat,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: C.muted2,
+                      fontFeatures: tabular,
+                    ),
+                  ),
+                ),
+            ],
+          ),
           Row(
             children: [
               Expanded(

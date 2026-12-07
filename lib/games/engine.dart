@@ -4,7 +4,14 @@ import '../models/dart.dart';
 import '../models/player.dart';
 
 /// Stufen der großen Animationen.
-enum Celebration { ton, ton40, max180, highFinish, legWon }
+enum Celebration { ton, ton40, max180, highFinish, legWon, washingMachine }
+
+/// Die „Waschmaschine“: Single 20, 5 und 1 in einer Aufnahme (Reihenfolge egal).
+bool isWashingMachine(List<Dart> turn) {
+  if (turn.length != 3 || turn.any((d) => d.mult != 1)) return false;
+  final f = [for (final d in turn) d.field]..sort();
+  return f[0] == 1 && f[1] == 5 && f[2] == 20;
+}
 
 Celebration? celebrationForScore(int score) {
   if (score >= 180) return Celebration.max180;

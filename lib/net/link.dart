@@ -21,10 +21,13 @@ enum LinkRole { none, host, client }
 /// Stand des Spiel-/Kopplungsformats zwischen den Geräten. Erhöhen, wenn sich Nachrichten oder der
 /// Spielstand so ändern, dass ältere Apps sie nicht mehr richtig verstehen – und dann ggf.
 /// [linkMinCompat] mitziehen. Apps ohne Angabe (bis 3.0.0) zählen als 2.
-const linkCompat = 4;
+const linkCompat = 5;
 
 /// Ab diesem Stand kennt der Host „catchup“ (Nachsync offline eingetragener Würfe).
 const linkCatchupCompat = 4;
+
+/// Ab diesem Stand verstehen Geräte die Host-Übergabe („handover“/„newhost“, ab 3.3.0).
+const linkHandoverCompat = 5;
 
 /// Ältester Stand, mit dem diese App noch zusammen spielt. Ältere Geräte bekommen „Bitte aktualisieren“.
 const linkMinCompat = 2;
@@ -83,6 +86,21 @@ class _Peer {
   /// Schlüssel-Anmeldung: Herausforderung des Hosts.
   String? challenge;
   String? key;
+
+  /// Format-Stand der App des Gasts (aus „hello“, Apps bis 3.0.0 → 2).
+  int compat = 2;
+}
+
+/// Ein verbundenes Gerät aus Sicht des Hosts (für die Anzeige im Koppeln-Bildschirm).
+class LinkPeer {
+  const LinkPeer({required this.device, required this.name, required this.viewer, required this.compat});
+  final String device;
+  final String name;
+  final bool viewer;
+  final int compat;
+
+  /// Kann dieses Gerät den Host übernehmen? (Mitspiel-Gerät mit passender App)
+  bool get canHost => !viewer && compat >= linkHandoverCompat;
 }
 
 /// Zufällige Hex-Zeichenkette (kryptografisch sicher).
@@ -317,6 +335,197 @@ class Link extends ChangeNotifier {
 
   List<String> get peerNames => [for (final p in _approved) p.viewer ? '${p.name} · Anzeige' : p.name];
 
+  /// Host: verbundene, erlaubte Geräte.
+  List<LinkPeer> get peers => [
+        for (final p in _approved)
+          if (p.device.isNotEmpty) LinkPeer(device: p.device, name: p.name, viewer: p.viewer, compat: p.compat),
+      ];
+
+  /// Eigene Geräte-ID (Tests: [deviceForTest]).
+  String get _me => deviceForTest ?? Store.deviceId;
+
+  // ---------------------------------------------------------------- Host übergeben
+
+  /// Host: wartet auf die Antwort des Zielgeräts.
+  Completer<bool>? _handoverReply;
+  String? _handoverTarget;
+
+  /// Host: keinen Stand verschicken (während der Übergabe schließen sich hier die Bildschirme –
+  /// die Gäste sollen das nicht als „Spiel beendet“ sehen).
+  bool holdState = false;
+
+  /// Host: Läuft gerade eine Übergabe?
+  bool get handingOver => _handoverReply != null;
+
+  /// Gast: Der Host will an dieses Gerät übergeben. Die App übernimmt Spiel und Turnier
+  /// und liefert true, wenn sie Host werden kann (danach [takeOverHost]).
+  Future<bool> Function(Map<String, dynamic> msg)? onHandover;
+
+  /// Host: Rolle an ein verbundenes Gerät abgeben und selbst dessen Gast werden.
+  ///
+  /// Ablauf: Das Zielgerät bekommt den Stand ([state]: laufendes Spiel, Turnier), die
+  /// Schlüssel der übrigen Gäste und online Raum-Code + Token. Hat es bestätigt, erfahren
+  /// die übrigen Gäste, wer der neue Host ist („newhost“), dieser Raum schließt sich, und
+  /// alle verbinden sich mit ihrem bisherigen Schlüssel neu – ohne neue Freigabe.
+  /// Online bleibt der Raum-Code gleich (der Server übergibt den Raum per Token).
+  /// Liefert null bei Erfolg, sonst eine Fehlermeldung (dann bleibt alles, wie es war).
+  Future<String?> handOver(String device, Map<String, dynamic> state) async {
+    if (!isHost) return 'Dieses Gerät ist gerade nicht Host.';
+    if (handingOver) return 'Die Übergabe läuft schon.';
+    final target = _approved.where((p) => p.device == device).firstOrNull;
+    if (target == null) return 'Das Gerät ist nicht mehr verbunden.';
+    if (target.viewer) return 'Eine reine Anzeige kann nicht Host werden.';
+    final old = _approved.where((p) => p.compat < linkHandoverCompat).map((p) => p.name).toList();
+    if (old.isNotEmpty) return 'Dafür brauchen alle Geräte mindestens Version 3.3.0 (zu alt: ${old.join(', ')}).';
+    final targetKey = Store.guestKey(device);
+    if (targetKey == null) return 'Das Gerät ist hier nicht mehr erlaubt.';
+    final online = isOnline;
+    final room = code;
+    final token = online ? Store.onlineToken : null;
+    if (online && (room == null || token == null || relayStatus != RelayStatus.online)) {
+      return 'Der Online-Raum ist gerade nicht mit dem Server verbunden.';
+    }
+    final guests = [
+      for (final p in _approved)
+        if (p != target && Store.guestKey(p.device) != null)
+          {'device': p.device, 'name': p.name, 'key': Store.guestKey(p.device)},
+    ];
+    final reply = Completer<bool>();
+    _handoverReply = reply;
+    _handoverTarget = device;
+    ErrorLog.crumb('Host-Übergabe an ${target.name} (${online ? 'online' : 'WLAN'})');
+    _send(target.ws, {
+      't': 'handover',
+      'mode': online ? 'online' : 'lan',
+      if (online) 'room': room,
+      if (online) 'token': token,
+      'guests': guests,
+      'oldHost': {'device': _me, 'name': Store.deviceName},
+      ...state,
+    });
+    final ok = await reply.future.timeout(const Duration(seconds: 8), onTimeout: () => false);
+    _handoverReply = null;
+    _handoverTarget = null;
+    if (!ok) {
+      ErrorLog.crumb('Host-Übergabe abgelehnt oder keine Antwort');
+      return 'Das andere Gerät hat die Übergabe nicht bestätigt.';
+    }
+    // Übrige Gäste zum neuen Host schicken (WLAN mit seiner Adresse, wie dieses Gerät ihn sieht).
+    final ip = target.ip;
+    final newHost = {
+      't': 'newhost',
+      'device': device,
+      'name': target.name,
+      if (!online) 'address': ip,
+      if (!online) 'port': defaultPort,
+    };
+    for (final p in _approved) {
+      if (p != target) _send(p.ws, newHost);
+    }
+    // Dieses Gerät meldet sich künftig mit dem bisherigen Schlüssel beim neuen Host an.
+    Store.rememberHost(KnownHost(
+      device: device,
+      name: target.name,
+      address: online ? '' : ip,
+      port: defaultPort,
+      code: '',
+      key: targetKey,
+      room: online ? room : null,
+    ));
+    // Kurz warten, damit „newhost“ ankommt, bevor die Verbindungen enden.
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    // Den Online-Raum besitzt jetzt das andere Gerät: Token hier vergessen, sonst holte ein
+    // späteres „Online-Raum öffnen“ ihn zurück.
+    if (online && Store.onlineRoom == room) {
+      Store.onlineRoom = null;
+      Store.onlineToken = null;
+    }
+    await stop();
+    if (online) {
+      await joinOnline(room!, name: target.name, hostDevice: device);
+    } else {
+      await _joinNewLanHost(ip, defaultPort, target.name, device);
+    }
+    return null;
+  }
+
+  /// WLAN: als Gast zum neuen Host (wartet, bis sein Raum offen ist).
+  Future<void> _joinNewLanHost(String address, int port, String name, String device) async {
+    await stop();
+    mode = LinkMode.lan;
+    _prepareClient('', name: name, hostDevice: device);
+    hostAddress = address;
+    hostPort = port;
+    _clientSession();
+    notifyListeners();
+    if (!await _connect()) _reconnectLoop();
+  }
+
+  /// Gast: Host will an dieses Gerät übergeben.
+  Future<void> _onHandoverRequest(Map<String, dynamic> msg) async {
+    final oldHost = msg['oldHost'];
+    final current = _remembered ?? _expectHost;
+    final myKey = Store.knownHosts.where((h) => h.device == current).firstOrNull?.key;
+    var ok = false;
+    if (oldHost is Map && oldHost['device'] == current && myKey != null && !joinedAsViewer) {
+      // Schlüssel übernehmen: Die übrigen Gäste und der bisherige Host melden sich
+      // mit ihrem bisherigen Schlüssel an.
+      final guests = msg['guests'];
+      if (guests is List) {
+        for (final g in guests) {
+          if (g is! Map) continue;
+          final dev = '${g['device'] ?? ''}', key = '${g['key'] ?? ''}';
+          if (dev.isEmpty || key.length < 32 || dev == _me) continue;
+          Store.trustGuest(dev, '${g['name'] ?? 'Gerät'}', key);
+        }
+      }
+      Store.trustGuest('${oldHost['device']}', '${oldHost['name'] ?? 'Gerät'}', myKey);
+      try {
+        ok = await onHandover?.call(msg) ?? false;
+      } catch (e) {
+        ErrorLog.crumb('Host-Übergabe: Übernehmen fehlgeschlagen ($e)');
+        ok = false;
+      }
+    }
+    sendToHost({'t': ok ? 'handoverOk' : 'handoverNo'});
+  }
+
+  /// Neuer Host (nach angenommener Übergabe): warten, bis der bisherige Host weg ist,
+  /// dann den Raum öffnen – online denselben Raum per Token, im WLAN den eigenen.
+  Future<void> takeOverHost(Map<String, dynamic> msg) async {
+    for (var i = 0; i < 40 && _ws != null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    if (msg['mode'] == 'online') {
+      await startOnlineHost(room: msg['room'] as String?, token: msg['token'] as String?);
+    } else {
+      await startHost();
+    }
+    ErrorLog.crumb('Host-Übergabe: dieses Gerät ist jetzt Host');
+  }
+
+  /// Gast: Der Host hat an ein anderes Gerät übergeben – künftig dorthin verbinden.
+  void _onNewHost(Map<String, dynamic> msg) {
+    final dev = '${msg['device'] ?? ''}';
+    final current = _remembered ?? _expectHost;
+    final myKey = Store.knownHosts.where((h) => h.device == current).firstOrNull?.key;
+    if (dev.isEmpty || myKey == null) return;
+    hostName = msg['name'] as String? ?? hostName;
+    if (!isOnline) {
+      final a = msg['address'];
+      if (a is String && a.isNotEmpty) hostAddress = a;
+      hostPort = (msg['port'] as num?)?.toInt() ?? defaultPort;
+    }
+    _expectHost = dev;
+    _remembered = dev;
+    _byKey = true;
+    Store.rememberHost(_hostEntry(dev, key: myKey));
+    _clientSession();
+    status = 'Host wechselt zu ${hostName ?? 'anderem Gerät'} …';
+    ErrorLog.crumb('Kopplung: Host wechselt');
+    notifyListeners();
+  }
+
   // ---------------------------------------------------------------- Host
 
   /// WLAN: eigenen kleinen Server öffnen (nur Android).
@@ -377,10 +586,13 @@ class Link extends ChangeNotifier {
   /// Der Raum-Code kommt vom Server (6 Zeichen) und wird mit dem Token gemerkt, damit
   /// er nach Abbruch/Neustart gleich bleibt. Wirft [LinkException], wenn der Server
   /// nicht erreichbar ist oder ablehnt.
-  Future<void> startOnlineHost({String? serverUrl}) async {
+  ///
+  /// [room]/[token]: einen fremden Raum übernehmen (Host-Übergabe) statt des eigenen.
+  Future<void> startOnlineHost({String? serverUrl, String? room, String? token}) async {
     await stop();
     mode = LinkMode.online;
-    final r = RelayHost(ServerConfig.relayUri(serverUrl), room: Store.onlineRoom, token: Store.onlineToken);
+    final r = RelayHost(ServerConfig.relayUri(serverUrl),
+        room: room ?? Store.onlineRoom, token: room != null ? token : Store.onlineToken);
     _relayHost = r;
     r.onHosted = (room, token, resumed) {
       if (_relayHost != r) return;
@@ -463,7 +675,8 @@ class Link extends ChangeNotifier {
     if (peer.device.isEmpty) return _deny(peer);
     // Zu alte App? Dann gar nicht erst koppeln – der Gast bekommt „Bitte aktualisieren“.
     final guestCompat = msg['compat'];
-    if ((guestCompat is num ? guestCompat.toInt() : 2) < minCompat) {
+    peer.compat = guestCompat is num ? guestCompat.toInt() : 2;
+    if (peer.compat < minCompat) {
       ErrorLog.crumb('Kopplung: ${peer.name} hat eine zu alte App');
       return _deny(peer, 'update');
     }
@@ -478,8 +691,8 @@ class Link extends ChangeNotifier {
       _send(peer.ws, {
         't': 'auth',
         if (compat > 0) 'compat': compat,
-        'hostDevice': Store.deviceId,
-        'proof': authProof(key, 'host', nonce, Store.deviceId),
+        'hostDevice': _me,
+        'proof': authProof(key, 'host', nonce, _me),
         'nonce': peer.challenge,
       });
       return;
@@ -497,7 +710,7 @@ class Link extends ChangeNotifier {
     }
     final key = randomHex(32);
     Store.trustGuest(peer.device, peer.name, key);
-    _send(peer.ws, {'t': 'welcome', if (compat > 0) 'compat': compat, 'key': key, 'hostDevice': Store.deviceId});
+    _send(peer.ws, {'t': 'welcome', if (compat > 0) 'compat': compat, 'key': key, 'hostDevice': _me});
     _approve(peer);
   }
 
@@ -536,6 +749,9 @@ class Link extends ChangeNotifier {
       case 'mode':
         peer.viewer = msg['viewer'] == true;
         notifyListeners();
+      case 'handoverOk' || 'handoverNo':
+        final r = _handoverReply;
+        if (r != null && !r.isCompleted && peer.device == _handoverTarget) r.complete(msg['t'] == 'handoverOk');
       case 'dart' || 'undo' || 'start' || 'board' || 'boardNo' || 'catchup':
         // Anzeige-Geräte dürfen nichts eintragen. Absender mitgeben (Scheiben-Zuordnung).
         if (!peer.viewer) onHostMessage?.call({...msg, '_dev': peer.device, '_name': peer.name});
@@ -569,7 +785,7 @@ class Link extends ChangeNotifier {
       'devices': _approved.length + 1,
       'viewers': _approved.where((p) => p.viewer).length,
       'host': Store.deviceName,
-      'hostDevice': Store.deviceId,
+      'hostDevice': _me,
       ...?hostState?.call(),
     };
     final tour = st['tournament'];
@@ -583,7 +799,7 @@ class Link extends ChangeNotifier {
 
   /// Host: aktuellen Stand an alle Gäste schicken.
   void broadcastState() {
-    if (!isHost || _approved.isEmpty) return;
+    if (!isHost || _approved.isEmpty || holdState) return;
     // Mehrere Änderungen kurz hintereinander (z. B. Dart + Speichern) nur einmal senden.
     if (_bcTimer?.isActive ?? false) return;
     _bcTimer = Timer(const Duration(milliseconds: 60), _broadcastNow);
@@ -593,7 +809,7 @@ class Link extends ChangeNotifier {
 
   void _broadcastNow() {
     final peers = _approved.toList();
-    if (!isHost || peers.isEmpty) return;
+    if (!isHost || peers.isEmpty || holdState) return;
     final sw = Stopwatch()..start();
     final msg = _stateMessage();
     // Alle bekommen dieses Turnier jetzt – beim nächsten Mal reicht „unverändert“.
@@ -800,6 +1016,11 @@ class Link extends ChangeNotifier {
     }
     status = 'Verbindung verloren – verbinde neu …';
     notifyListeners();
+    _reconnectLoop();
+  }
+
+  /// WLAN-Gast: alle 2 s neu verbinden (bei neuer Adresse über die Suche).
+  void _reconnectLoop() {
     _retry?.cancel();
     // Bekommt der Host nach dem WLAN-Ausfall eine neue Adresse, findet ihn die Suche wieder.
     final hd = _remembered ?? _expectHost;
@@ -968,6 +1189,10 @@ class Link extends ChangeNotifier {
         onDirect?.call(msg);
       case 'have' || 'syncpkg' || 'syncreq':
         onSync?.call(msg, sendToHost, hostName ?? 'Host');
+      case 'handover':
+        unawaited(_onHandoverRequest(msg));
+      case 'newhost':
+        _onNewHost(msg);
     }
   }
 

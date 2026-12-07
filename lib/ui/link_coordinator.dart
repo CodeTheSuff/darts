@@ -9,6 +9,7 @@ import '../data/storage.dart';
 import '../data/sync.dart';
 import '../models/player.dart';
 import '../data/tournament_store.dart';
+import '../games/tournament.dart';
 import '../models/dart.dart';
 import '../net/link.dart';
 import 'game_screen.dart';
@@ -159,6 +160,7 @@ class LinkCoordinator {
     l.onSync = _onSync;
     l.onJoinRequest = _askJoin;
     l.onDirect = _onDirect;
+    l.onHandover = _onHandover;
     l.onUpdateRequired = (info) => unawaited(UpdateUi.showRequired(info));
     l.onVersionMismatch = (why) => unawaited(_versionMismatch(why));
     MatchController.onMatchCommitted = (_) => _scheduleSync();
@@ -475,6 +477,12 @@ class LinkCoordinator {
       // Bewusst verlassen (oder vom Host beendet): nicht mehr wiederherstellen.
       if (Store.guestMatch?['mid'] == c.matchId) Store.guestMatch = null;
     }
+    if (hostMatch == c && _handingOver) {
+      // Host-Übergabe: Das Spiel läuft auf dem neuen Host weiter – nicht als beendet melden.
+      c.removeListener(Link.I.broadcastState);
+      hostMatch = null;
+      return;
+    }
     if (hostMatch == c) {
       c.removeListener(Link.I.broadcastState);
       hostMatch = null;
@@ -509,9 +517,108 @@ class LinkCoordinator {
     Link.I.sendToHost({'t': 'start', 'match': c.toJson()});
   }
 
+  // ---------------------------------------------------------------- Host übergeben
+
+  /// Host: Übergabe läuft (eigenes Spiel wird geschlossen, ohne es zu beenden).
+  static bool _handingOver = false;
+
+  /// Host: Rolle an ein verbundenes Gerät abgeben. Laufendes Spiel und Turnier gehen mit,
+  /// dieses Gerät wird danach Gast des neuen Hosts. Liefert null oder eine Fehlermeldung.
+  static Future<String?> handOver(String device) async {
+    final l = Link.I;
+    if (!l.isHost) return 'Dieses Gerät ist gerade nicht Host.';
+    if (_boardMatches.values.any((b) => b['done'] != true)) {
+      return 'Auf einer anderen Scheibe läuft noch ein Turnierspiel. Übergib den Host, wenn es beendet ist.';
+    }
+    final nav = navigatorKey.currentState;
+    final hm = hostMatch;
+    // Fertige Spiele bleiben hier (die Statistik schreibt dieses Gerät beim Schließen).
+    final running = hm != null && !hm.engine.finished ? hm : null;
+    final matchJson = running?.toJson();
+    final tid = hostTournamentId;
+    final tour = tid == null ? null : TournamentStore.byId(tid);
+    // Eigene Ansichten schließen, damit hier nichts mehr eingetragen wird.
+    _handingOver = true;
+    l.holdState = true;
+    final err = await () async {
+      nav?.popUntil((r) => r.isFirst);
+      // Dispose der Bildschirme abwarten.
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      return l.handOver(device, {'match': matchJson, 'tournament': tour?.toJson()});
+    }()
+        .whenComplete(() {
+      _handingOver = false;
+      l.holdState = false;
+    });
+    if (err != null) {
+      // Nichts geändert: Spiel bzw. Turnier hier wieder öffnen.
+      final again = matchJson == null ? null : MatchController.fromJson(matchJson);
+      if (again != null) {
+        _openHostGame(again);
+      } else if (tour != null && nav != null) {
+        unawaited(nav.push(MaterialPageRoute<void>(builder: (_) => TournamentScreen(id: tour.id))));
+      }
+      return err;
+    }
+    hostTournamentId = null;
+    _boardMatches.clear();
+    _boardOfDevice.clear();
+    final a = Store.activeMatch;
+    if (a != null && matchJson != null && a['mid'] == matchJson['mid']) Store.activeMatch = null;
+    return null;
+  }
+
+  /// Gast: Der Host übergibt an dieses Gerät. Spiel und Turnier übernehmen, danach Host werden.
+  static Future<bool> _onHandover(Map<String, dynamic> msg) async {
+    Tournament? tour;
+    final tj = msg['tournament'];
+    if (tj is Map) tour = Tournament.fromJson(Map<String, dynamic>.from(tj));
+    MatchController? match;
+    final mj = msg['match'];
+    if (mj is Map) {
+      match = MatchController.fromJson(Map<String, dynamic>.from(mj));
+      if (match == null) return false;
+    }
+    if (tour != null) TournamentStore.save(tour);
+    unawaited(_becomeHost(msg, match, tour?.id));
+    return true;
+  }
+
+  static Future<void> _becomeHost(Map<String, dynamic> msg, MatchController? match, String? tid) async {
+    // Gast-Ansichten (Spiel, Turnier, Anzeige) schließen – gleich öffnet dieses Gerät sie als Host.
+    final nav = navigatorKey.currentState;
+    viewer = false;
+    nav?.popUntil((r) => r.isFirst);
+    clientMatch = null;
+    _clientRoute = null;
+    if (boardMatch != null) {
+      boardMatch!.removeListener(_sendBoard);
+      boardMatch = null;
+      _boardRoute = null;
+    }
+    Store.guestMatch = null;
+    if (match != null) Store.activeMatch = match.toJson();
+    try {
+      await Link.I.takeOverHost(msg);
+    } catch (e) {
+      _report('Raum konnte nicht geöffnet werden: $e');
+      return;
+    }
+    hostTournamentId = tid;
+    if (match != null) {
+      _openHostGame(match);
+    } else if (tid != null && nav != null) {
+      unawaited(nav.push(MaterialPageRoute<void>(builder: (_) => TournamentScreen(id: tid))));
+    }
+    Link.I.broadcastState();
+    _report('Dieses Gerät ist jetzt Host.');
+  }
+
   // ---------------------------------------------------------------- Host empfängt
 
   static void _onHostMessage(Map<String, dynamic> msg) {
+    // Während der Übergabe nichts mehr annehmen – die Gäste gleichen danach mit dem neuen Host ab.
+    if (_handingOver) return;
     switch (msg['t']) {
       case 'board' || 'boardNo':
         _onBoardMessage(msg);
