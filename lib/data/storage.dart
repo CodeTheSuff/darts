@@ -403,12 +403,23 @@ class Store {
   static int get botSpeed => _p.getInt('botSpeed') ?? 1;
   static set botSpeed(int v) => _p.setInt('botSpeed', v.clamp(0, 2));
 
-  static String get themeId => _p.getString('theme') ?? 'arena';
+  static String get themeId => _p.getString('theme') ?? 'broadcast';
   static set themeId(String v) => _p.setString('theme', v);
 
   /// Bei „Automatisch“ (themeId == 'auto'): dunkles Theme für die Nacht.
-  static String get nightThemeId => _p.getString('nightTheme') ?? 'arena';
+  static String get nightThemeId => _p.getString('nightTheme') ?? 'broadcast';
   static set nightThemeId(String v) => _p.setString('nightTheme', v);
+
+  /// 3.3.0: einmalig auf das neue Design „Broadcast“ umstellen (danach frei wählbar).
+  static void adoptBroadcastOnce() {
+    if (_p.getBool('broadcast33') ?? false) return;
+    _p.setBool('broadcast33', true);
+    if (themeId == 'auto') {
+      nightThemeId = 'broadcast';
+    } else {
+      themeId = 'broadcast';
+    }
+  }
 
   /// Schriftgröße: 1.0 normal, 1.15 groß.
   static double get fontScale => _p.getDouble('fontScale') ?? 1.0;

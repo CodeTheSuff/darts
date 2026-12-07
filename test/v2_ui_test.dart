@@ -115,7 +115,7 @@ void main() {
         }
         await _steps(tester, 8);
       }
-      expect(find.textContaining('Bot (Profi)'), findsWidgets);
+      expect(find.textContaining(RegExp(r'Bot \(Profi\)', caseSensitive: false)), findsWidgets);
       expect(tester.takeException(), isNull);
       await tester.tap(find.byWidgetPredicate((w) => w is Key3 && w.semantics == 'Zurück'));
       await _steps(tester);

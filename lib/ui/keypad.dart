@@ -51,6 +51,9 @@ class _KeypadState extends State<Keypad> {
   int _mult = 1;
   static const gap = 7.0;
 
+  /// Ecken der Tasten (Broadcast-Stil: kantig statt rund).
+  static const keyRadius = 8.0;
+
   int get _effMult => widget.spec.lockedMult ?? _mult;
 
   void _toggle(int m) {
@@ -86,8 +89,8 @@ class _KeypadState extends State<Keypad> {
           semantics: '$label${on ? ' aktiv' : ''}',
           onTap: () => _toggle(m),
           color: on ? color : _tint(color, 0.10),
-          borderColor: on ? color : color.withValues(alpha: 0.6),
-          radius: 16,
+          borderColor: on ? color : color.withValues(alpha: 0.45),
+          radius: keyRadius,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -95,7 +98,8 @@ class _KeypadState extends State<Keypad> {
                 Icon(multIcon(m), size: 18, color: on ? dark : color),
                 const SizedBox(width: 6),
               ],
-              Text(label, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: on ? dark : color)),
+              Text(label.toUpperCase(),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, letterSpacing: 1, color: on ? dark : color)),
             ],
           ),
         ),
@@ -138,7 +142,7 @@ class _KeypadState extends State<Keypad> {
         },
         color: C.surface3,
         borderColor: on ? C.line : C.border,
-        radius: 16,
+        radius: keyRadius,
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Padding(
@@ -196,6 +200,7 @@ class _KeypadState extends State<Keypad> {
       onTap: () => _hit(n),
       color: s.bg,
       borderColor: s.border,
+      radius: keyRadius,
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Padding(
@@ -217,7 +222,12 @@ class _KeypadState extends State<Keypad> {
                 ),
               TextSpan(text: '$n'),
             ]),
-            style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w700, color: C.text, fontFeatures: tabular),
+            style: TextStyle(
+                fontFamily: numFont,
+                fontSize: fontSize * 1.15,
+                fontWeight: FontWeight.w600,
+                color: C.text,
+                fontFeatures: tabular),
           ),
         ),
       ),
@@ -241,7 +251,8 @@ class _KeypadState extends State<Keypad> {
           enabled: enabled,
           onTap: onTap,
           color: enabled ? _tint(tone) : C.surface2,
-          borderColor: enabled ? tone.withValues(alpha: 0.6) : C.border,
+          borderColor: enabled ? tone.withValues(alpha: 0.35) : C.border,
+          radius: keyRadius,
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Padding(
@@ -256,8 +267,9 @@ class _KeypadState extends State<Keypad> {
                   Text(
                     label,
                     style: TextStyle(
-                      fontSize: fontSize,
-                      fontWeight: FontWeight.w800,
+                      fontFamily: numFont,
+                      fontSize: fontSize * 1.15,
+                      fontWeight: FontWeight.w700,
                       color: enabled ? tone : C.text,
                       fontFeatures: tabular,
                     ),
@@ -304,7 +316,8 @@ class _KeypadState extends State<Keypad> {
             widget.onUndo();
           },
           color: C.surface3,
-          borderColor: C.line,
+          borderColor: C.surface3,
+          radius: keyRadius,
           child: Icon(Icons.arrow_back_ios_new_rounded, size: 30, color: C.text),
         ),
         flex: flex,

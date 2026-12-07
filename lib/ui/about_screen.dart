@@ -17,6 +17,8 @@ const appBuild = 23;
 /// Neuerungen je Version (neueste zuerst).
 const changelog = <String, List<(IconData, String, String)>>{
   '3.3.0': [
+    (Icons.live_tv_rounded, 'Neues Design „Broadcast“', 'Wie die TV-Einblendung: flache Karten mit Farbbalken, schmale TV-Zahlen, Gelb als Akzent'),
+    (Icons.dialpad_rounded, 'Breitere Tasten', 'Der Tastenblock reicht fast bis an den Rand – alle Tasten gleich breit'),
     (Icons.swap_horiz_rounded, 'Host übergeben', 'Im Koppeln-Fenster: ein anderes Gerät führt den Raum weiter – online mit gleichem Code, Spiel und Turnier gehen mit'),
     (Icons.local_laundry_service_rounded, 'Waschmaschine', 'Neue Taste unter der 50 trägt 5, 20 und 1 ein – mit eigener Schleuder-Animation'),
     (Icons.rotate_right_rounded, 'Anwurf immer reihum', 'Auch zu Beginn eines neuen Sets beginnt der Nächste – nie zweimal derselbe'),

@@ -83,6 +83,27 @@ class AppPalette {
 
 const palettes = <AppPalette>[
   AppPalette(
+    id: 'broadcast',
+    name: 'Broadcast',
+    tagline: 'Wie die TV-Einblendung',
+    brightness: Brightness.dark,
+    bg: Color(0xFF0A0B0D),
+    surface: Color(0xFF131519),
+    surface2: Color(0xFF17191E),
+    surface3: Color(0xFF22252B),
+    border: Color(0xFF1C1F24),
+    line: Color(0xFF2C3037),
+    text: Color(0xFFF4F5F7),
+    muted: Color(0xFF8B9099),
+    muted2: Color(0xFFC3C7CE),
+    accent: Color(0xFFFFC800),
+    accent2: Color(0xFFFF8A2B),
+    onAccent: Color(0xFF0A0B0D),
+    dbl: Color(0xFF2FD27A),
+    trp: Color(0xFFFF8A2B),
+    miss: Color(0xFFFF4D5E),
+  ),
+  AppPalette(
     id: 'arena',
     name: 'Arena',
     tagline: 'Modern & klar',

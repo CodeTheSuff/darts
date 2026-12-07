@@ -333,9 +333,9 @@ class _GameScreenState extends State<GameScreen> {
       padding: const EdgeInsets.only(top: 6),
       child: Material(
         color: (on ? C.gold : C.surface).withValues(alpha: on ? 0.18 : 1),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(8),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(8),
           onTap: _busy ? null : () => ctl.setSingleOut(!on),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 4, 6, 4),
@@ -369,7 +369,10 @@ class _GameScreenState extends State<GameScreen> {
   Future<void> _askSkipRound() async {
     final g = e;
     if (g is! CheckoutChallengeGame || !g.canSkipRound) return;
-    final open = [for (var i = 0; i < g.n; i++) if (!g.done[i]) g.players[i].name];
+    final open = [
+      for (var i = 0; i < g.n; i++)
+        if (!g.done[i]) g.players[i].name,
+    ];
     final yes = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -396,41 +399,43 @@ class _GameScreenState extends State<GameScreen> {
     _showFlash(e.finished ? 'Runde übersprungen' : 'Runde übersprungen – nächste Zahl');
     if (e.finished) {
       // Letzte Runde übersprungen: Spielende wie nach einem Wurf anzeigen.
-      _afterTurn(ThrowEvent(e.results().first.playerIndex)
-        ..turnEnded = true
-        ..gameOver = true);
+      _afterTurn(
+        ThrowEvent(e.results().first.playerIndex)
+          ..turnEnded = true
+          ..gameOver = true,
+      );
       return;
     }
     _scheduleBot();
   }
 
   Widget _skipBar() => Padding(
-        padding: const EdgeInsets.only(top: 6),
-        child: Material(
-          color: C.surface,
-          borderRadius: BorderRadius.circular(14),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: _busy ? null : _askSkipRound,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-              child: Row(
-                children: [
-                  Icon(Icons.skip_next_rounded, color: C.muted, size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Runde überspringen',
-                      style: TextStyle(fontWeight: FontWeight.w700, color: C.muted2),
-                    ),
-                  ),
-                  Icon(Icons.chevron_right_rounded, color: C.muted, size: 20),
-                ],
+    padding: const EdgeInsets.only(top: 6),
+    child: Material(
+      color: C.surface,
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: _busy ? null : _askSkipRound,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          child: Row(
+            children: [
+              Icon(Icons.skip_next_rounded, color: C.muted, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Runde überspringen',
+                  style: TextStyle(fontWeight: FontWeight.w700, color: C.muted2),
+                ),
               ),
-            ),
+              Icon(Icons.chevron_right_rounded, color: C.muted, size: 20),
+            ],
           ),
         ),
-      );
+      ),
+    ),
+  );
 
   void _scheduleBot() {
     // In gekoppelten Spielen wirft der Bot nur auf dem Host.
@@ -822,22 +827,19 @@ class _GameScreenState extends State<GameScreen> {
         if (isBot) ...[Icon(Icons.smart_toy_rounded, size: 18, color: color), const SizedBox(width: 6)],
         Flexible(
           child: Text(
-            e.players[p].name,
+            e.players[p].name.toUpperCase(),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: 0.8),
           ),
         ),
         const SizedBox(width: 8),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.18),
-            borderRadius: BorderRadius.circular(99),
-          ),
+          decoration: BoxDecoration(color: C.accent, borderRadius: BorderRadius.circular(4)),
           child: Text(
             isBot && _pause == null ? 'WIRFT …' : 'AM WURF',
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: color),
+            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 0.9, color: C.onAccent),
           ),
         ),
       ],
@@ -882,10 +884,11 @@ class _GameScreenState extends State<GameScreen> {
                         stat,
                         maxLines: 1,
                         style: TextStyle(
-                          fontSize: 30,
-                          fontWeight: FontWeight.w800,
+                          fontFamily: numFont,
+                          fontSize: 34,
+                          fontWeight: FontWeight.w700,
                           height: 1.1,
-                          color: C.text,
+                          color: C.accent,
                           fontFeatures: tabular,
                         ),
                       ),
@@ -969,20 +972,18 @@ class _GameScreenState extends State<GameScreen> {
       );
     }
 
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 250),
-      padding: compact ? const EdgeInsets.fromLTRB(16, 12, 14, 10) : const EdgeInsets.fromLTRB(16, 12, 8, 12),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color.alphaBlend(color.withValues(alpha: 0.16), C.surface), C.surface],
+    // Broadcast-Stil: flache Fläche, Farbbalken des Spielers oben (wie eine TV-Einblendung).
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
+        padding: compact ? const EdgeInsets.fromLTRB(16, 10, 14, 10) : const EdgeInsets.fromLTRB(16, 10, 8, 12),
+        decoration: BoxDecoration(
+          color: C.surface,
+          border: Border(top: BorderSide(color: color, width: 4)),
         ),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: color, width: 2),
-        boxShadow: [BoxShadow(color: color.withValues(alpha: 0.25), blurRadius: 28)],
+        child: body,
       ),
-      child: body,
     );
   }
 
@@ -1005,73 +1006,79 @@ class _GameScreenState extends State<GameScreen> {
   Widget _otherCard(int i, {required bool last}) {
     return Container(
       margin: EdgeInsets.only(right: last ? 0 : 8),
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-      decoration: BoxDecoration(
-        gradient: C.cardGradient(_color(i), 0.07),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Color.alphaBlend(_color(i).withValues(alpha: 0.18), C.border)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              ctl.isBot(i)
-                  ? Icon(Icons.smart_toy_rounded, size: 12, color: _color(i))
-                  : Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(color: _color(i), shape: BoxShape.circle),
-                    ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  e.players[i].name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 13, color: C.muted2, fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
-          ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: FittedBox(
-                    fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: _scoreText(e.mainValue(i), 30)),
-              ),
-              // Average auch bei den Wartenden (wie rechts in der Karte am Wurf).
-              if (e.cardStat(i) case final stat? when e.legsToWin != null || !(e.subLine(i) ?? '').contains(stat))
-                Padding(
-                  padding: const EdgeInsets.only(left: 6, bottom: 5),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(8)),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(10, 7, 10, 8),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: _color(i), width: 3)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                ctl.isBot(i)
+                    ? Icon(Icons.smart_toy_rounded, size: 12, color: _color(i))
+                    : Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(color: _color(i), shape: BoxShape.circle),
+                      ),
+                const SizedBox(width: 6),
+                Expanded(
                   child: Text(
-                    stat,
+                    e.players[i].name.toUpperCase(),
                     maxLines: 1,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: C.muted2,
-                      fontFeatures: tabular,
-                    ),
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: C.muted2, fontWeight: FontWeight.w800, letterSpacing: 0.7),
                   ),
                 ),
-            ],
-          ),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  e.legsToWin != null ? 'Letzte ${e.lastLine(i)}' : (e.subLine(i) ?? ''),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11, color: C.muted),
+              ],
+            ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: _scoreText(e.mainValue(i), 30),
+                  ),
                 ),
-              ),
-              if (e.legsToWin != null) _progress(i, small: true),
-            ],
-          ),
-        ],
+                // Average auch bei den Wartenden (wie rechts in der Karte am Wurf).
+                if (e.cardStat(i) case final stat? when e.legsToWin != null || !(e.subLine(i) ?? '').contains(stat))
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6, bottom: 5),
+                    child: Text(
+                      stat,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontFamily: numFont,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: C.accent,
+                        fontFeatures: tabular,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    e.legsToWin != null ? 'Letzte ${e.lastLine(i)}' : (e.subLine(i) ?? ''),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: C.muted),
+                  ),
+                ),
+                if (e.legsToWin != null) _progress(i, small: true),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1085,15 +1092,16 @@ class _GameScreenState extends State<GameScreen> {
           margin: const EdgeInsets.only(right: 8),
           height: 46,
           decoration: BoxDecoration(
-            color: d != null ? C.surface3 : Colors.transparent,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: d != null ? C.surface3 : C.line, width: 1.5),
+            color: d != null ? C.surface3 : C.surface,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: d != null ? C.surface3 : C.surface, width: 1.5),
           ),
           alignment: Alignment.center,
           child: Text(
             d?.label ?? '–',
             style: TextStyle(
-              fontSize: 19,
+              fontFamily: numFont,
+              fontSize: 23,
               fontWeight: FontWeight.w700,
               color: d != null ? C.text : C.muted,
               fontFeatures: tabular,
@@ -1112,16 +1120,24 @@ class _GameScreenState extends State<GameScreen> {
           Container(
             width: 72,
             height: 46,
-            decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(6)),
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text('SUMME', style: TextStyle(fontSize: 10, color: C.muted, letterSpacing: 0.6)),
+                  Text(
+                    'SUMME',
+                    style: TextStyle(fontSize: 10, color: C.muted, letterSpacing: 0.9, fontWeight: FontWeight.w800),
+                  ),
                   Text(
                     '${sumOf(darts)}',
-                    style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, fontFeatures: tabular),
+                    style: const TextStyle(
+                      fontFamily: numFont,
+                      fontSize: 23,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: tabular,
+                    ),
                   ),
                 ],
               ),
@@ -1153,11 +1169,7 @@ class _GameScreenState extends State<GameScreen> {
         _flash!,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          color: _flashBad ? const Color(0xFFFF9494) : color,
-          fontWeight: FontWeight.w700,
-          fontSize: 15,
-        ),
+        style: TextStyle(color: _flashBad ? const Color(0xFFFF9494) : color, fontWeight: FontWeight.w700, fontSize: 15),
       );
     } else {
       var h = _pause == null ? e.hint : null;
@@ -1235,7 +1247,7 @@ class _GameScreenState extends State<GameScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(6),
         border: Border.all(color: border, width: 1.5),
       ),
       alignment: Alignment.center,
@@ -1373,10 +1385,7 @@ class _GameScreenState extends State<GameScreen> {
                           ],
                         )
                       : SingleChildScrollView(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [...children, ?side],
-                          ),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...children, ?side]),
                         ),
                 ),
                 const SizedBox(height: 10),
@@ -1385,10 +1394,7 @@ class _GameScreenState extends State<GameScreen> {
                   child: Row(
                     children: [
                       // Spiel vorbei, aber der letzte Wurf war falsch: zurück ins Spiel.
-                      if (e.finished && ctl.canUndo) ...[
-                        Expanded(child: _undoLastKey()),
-                        const SizedBox(width: 8),
-                      ],
+                      if (e.finished && ctl.canUndo) ...[Expanded(child: _undoLastKey()), const SizedBox(width: 8)],
                       Expanded(
                         flex: 2,
                         child: Key3(
@@ -1439,11 +1445,11 @@ class _GameScreenState extends State<GameScreen> {
       eyebrow: 'LEG ${leg.number} BEENDET',
       title: '${e.players[w].name} checkt ${ws.finish} mit ${ws.darts} Darts',
       color: _color(w),
-      children: [
-        _card('LEG-STATISTIK', StatsTable(players: e.players, rows: legRows(leg))),
-      ],
-      side: _card('TREFFERBILD DIESES LEGS',
-          HitBoards(players: e.players, hits: [for (final p in leg.players) p.hits])),
+      children: [_card('LEG-STATISTIK', StatsTable(players: e.players, rows: legRows(leg)))],
+      side: _card(
+        'TREFFERBILD DIESES LEGS',
+        HitBoards(players: e.players, hits: [for (final p in leg.players) p.hits]),
+      ),
       button: 'Weiter',
       onButton: _closeLegStats,
     );
@@ -1462,9 +1468,7 @@ class _GameScreenState extends State<GameScreen> {
         eyebrow: 'STATISTIK',
         title: e.n == 1 ? '${e.players[w].name} · ${res.first.value}' : '${e.players[w].name} gewinnt',
         color: C.gold,
-        children: [
-          _card(e.n == 1 ? 'WERTE' : 'VERGLEICH', StatsTable(players: e.players, rows: modeRows(m, res))),
-        ],
+        children: [_card(e.n == 1 ? 'WERTE' : 'VERGLEICH', StatsTable(players: e.players, rows: modeRows(m, res)))],
         side: _card('TREFFERBILD', HitBoards(players: e.players, hits: e.hits, order: order)),
         button: 'Fortsetzen',
         onButton: () => setState(() => _matchStatsOpen = false),
@@ -1488,30 +1492,34 @@ class _GameScreenState extends State<GameScreen> {
 
   /// „Letzten Wurf zurück“ nach dem Spielende: nimmt den letzten Pfeil zurück, das Spiel geht weiter.
   Widget _undoLastKey() => Key3(
-        semantics: 'Letzten Wurf zurücknehmen und weiterspielen',
-        onTap: () {
-          setState(() => _matchStatsOpen = false);
-          _undo();
-        },
-        enabled: ctl.canUndo,
-        color: C.surface2,
-        borderColor: C.line,
-        radius: 16,
-        child: const FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.undo_rounded, size: 20),
-                SizedBox(width: 6),
-                Text('Letzten Wurf\nzurück', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, height: 1.1)),
-              ],
+    semantics: 'Letzten Wurf zurücknehmen und weiterspielen',
+    onTap: () {
+      setState(() => _matchStatsOpen = false);
+      _undo();
+    },
+    enabled: ctl.canUndo,
+    color: C.surface2,
+    borderColor: C.line,
+    radius: 16,
+    child: const FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.undo_rounded, size: 20),
+            SizedBox(width: 6),
+            Text(
+              'Letzten Wurf\nzurück',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, height: 1.1),
             ),
-          ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 
   Widget _resultPanel() {
     final res = e.results();
@@ -1604,13 +1612,13 @@ class _GameScreenState extends State<GameScreen> {
                               ),
                             ),
                           TextButton.icon(
-                              onPressed: () => setState(() => _matchStatsOpen = true),
-                              icon: const Icon(Icons.query_stats_rounded),
-                              label: Text(
-                                e is X01Game ? 'Matchstatistik ansehen' : 'Statistik ansehen',
-                                style: TextStyle(fontWeight: FontWeight.w700),
-                              ),
+                            onPressed: () => setState(() => _matchStatsOpen = true),
+                            icon: const Icon(Icons.query_stats_rounded),
+                            label: Text(
+                              e is X01Game ? 'Matchstatistik ansehen' : 'Statistik ansehen',
+                              style: TextStyle(fontWeight: FontWeight.w700),
                             ),
+                          ),
                           const SizedBox(height: 10),
                           _hitSection(res),
                         ],
@@ -1619,12 +1627,7 @@ class _GameScreenState extends State<GameScreen> {
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        Expanded(
-                          child: SizedBox(
-                            height: 52,
-                            child: _undoLastKey(),
-                          ),
-                        ),
+                        Expanded(child: SizedBox(height: 52, child: _undoLastKey())),
                         const SizedBox(width: 8),
                         Expanded(
                           flex: 2,
@@ -1694,11 +1697,7 @@ class _GameScreenState extends State<GameScreen> {
                   icon: Icon(Icons.ios_share_rounded, color: C.text),
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => MatchShareScreen(
-                        engine: e,
-                        rows: _shareRows(),
-                        date: DateTime.now(),
-                      ),
+                      builder: (_) => MatchShareScreen(engine: e, rows: _shareRows(), date: DateTime.now()),
                     ),
                   ),
                 ),

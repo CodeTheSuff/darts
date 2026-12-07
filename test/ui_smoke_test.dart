@@ -46,7 +46,7 @@ void main() {
 
       // 180 werfen: Triple + 20, dreimal
       for (var i = 0; i < 3; i++) {
-        await _tapText(tester, 'Triple');
+        await _tapText(tester, 'TRIPLE');
         await tester.tap(find.bySemanticsLabel('Triple 20'));
         await tester.pump(const Duration(milliseconds: 100));
       }

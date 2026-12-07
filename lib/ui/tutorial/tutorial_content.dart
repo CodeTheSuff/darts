@@ -998,7 +998,7 @@ List<TutChapter> buildTutorial() {
                   (Icons.speed_rounded, 'Bot-Tempo', 'Langsam · Normal · Schnell', null),
                 ])),
         TutPage('Design',
-            'Wähle ein Farbschema oder „Automatisch“: tagsüber hell, abends ein dunkles Design deiner Wahl. Dazu die Schriftgröße (Normal/Groß).',
+            'Wähle ein Farbschema oder „Automatisch“: tagsüber hell, abends ein dunkles Design deiner Wahl. Standard ist „Broadcast“ – schwarz mit Gelb, wie die TV-Einblendung bei großen Turnieren. Dazu die Schriftgröße (Normal/Groß).',
             (_) => _palettes()),
         TutPage('Farbschwäche',
             'Der Modus für Farbschwäche nutzt andere Farben und zusätzliche Symbole für Double, Triple und Miss.',

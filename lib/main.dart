@@ -35,6 +35,7 @@ Future<void> main() async {
   // Töne einmal vorladen (im Hintergrund, blockiert den Start nicht).
   unawaited(Sound.preload());
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  Store.adoptBroadcastOnce();
   applyStoredTheme();
   MatchController.onTournamentMatchDone = TournamentStore.onMatchDone;
   LinkCoordinator.init();
