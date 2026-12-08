@@ -9,13 +9,19 @@ import '../data/storage.dart';
 import 'logo.dart';
 import 'theme.dart';
 
-const appVersion = '3.3.0';
+const appVersion = '3.4.0';
 
 /// Android versionCode (muss zu pubspec.yaml passen) – für den Update-Vergleich mit dem Server.
-const appBuild = 23;
+const appBuild = 24;
 
 /// Neuerungen je Version (neueste zuerst).
 const changelog = <String, List<(IconData, String, String)>>{
+  '3.4.0': [
+    (Icons.set_meal_rounded, 'Big Fish', 'Beim 170er-Finish schwimmt ein großer Fisch durchs Bild'),
+    (Icons.emoji_events_rounded, 'High-Finish-Animationen', 'Ab 100 Konfetti, ab 130 Scheinwerfer, ab 160 Monster-Finish mit Feuerwerk'),
+    (Icons.local_fire_department_rounded, 'Eigene Animation je 10 Punkte', 'Ab 100: Schockwelle, Blitze, Wirbel, Flammen, Feuerwerk, Meteore, Warp, Goldregen'),
+    (Icons.filter_alt_rounded, 'Statistik nach Modus filtern', 'X01 (auch je 301/501/701), Training und Minispiele – auch im Direktvergleich'),
+  ],
   '3.3.0': [
     (Icons.live_tv_rounded, 'Neues Design „Broadcast“', 'Wie die TV-Einblendung: flache Karten mit Farbbalken, schmale TV-Zahlen, Gelb als Akzent'),
     (Icons.dialpad_rounded, 'Breitere Tasten', 'Der Tastenblock reicht fast bis an den Rand – alle Tasten gleich breit'),

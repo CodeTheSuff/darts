@@ -30,6 +30,35 @@ extension PeriodX on Period {
   }
 }
 
+/// Filter der Statistik nach Spielmodus; bei X01 optional nach Startpunkten.
+class StatsFilter {
+  const StatsFilter({this.mode, this.start});
+  final String? mode;
+
+  /// Nur X01: 301, 501, 701 … (null = alle Varianten).
+  final int? start;
+
+  static const all = StatsFilter();
+
+  bool get isAll => mode == null;
+  bool get isX01 => mode == 'x01';
+
+  String get label {
+    if (mode == null) return 'Alle Modi';
+    if (mode == 'x01') return start == null ? 'X01' : '$start';
+    return modes.where((m) => m.id == mode).firstOrNull?.name ?? mode!;
+  }
+
+  bool matchesRecord(MatchRecord r) =>
+      (mode == null || r.mode == mode) && (start == null || (r.options['start'] as num?)?.toInt() == start);
+
+  @override
+  bool operator ==(Object other) => other is StatsFilter && other.mode == mode && other.start == start;
+
+  @override
+  int get hashCode => Object.hash(mode, start);
+}
+
 /// Ein Punkt im Verlauf (ein X01-Match).
 class TimelinePoint {
   const TimelinePoint(this.t, this.average, this.checkout, this.first9);
@@ -83,6 +112,9 @@ class MatchSummary {
 /// Direktvergleich zweier Spieler.
 class HeadToHead {
   int matches = 0;
+
+  /// Davon X01-Matches (nur diese liefern Legs und Averages).
+  int x01Matches = 0;
   final wins = [0, 0];
   final legs = [0, 0];
   final avg = [X01Stats(), X01Stats()];
@@ -114,24 +146,76 @@ class Analytics {
   }
 
   /// Statistik eines Spielers im Zeitraum (der alte Grundstand zählt nur zu „Gesamt“).
-  static PlayerStats statsFor(String pid, Period p) {
+  static PlayerStats statsFor(String pid, Period p, {StatsFilter f = StatsFilter.all}) {
     final since = p.since();
-    if (since == null) return Store.statsFor(pid);
+    if (since == null && f.isAll) return Store.statsFor(pid);
     final s = PlayerStats();
-    final from = since.millisecondsSinceEpoch;
+    final from = since?.millisecondsSinceEpoch ?? 0;
+    final recs = f.start == null ? null : _records();
     for (final e in Store.log) {
       if (e.pid != pid || e.mode == 'base' || e.t < from) continue;
+      if (!_entryMatches(e, f, recs)) continue;
       s.merge(e.d);
     }
     return s;
   }
 
+  static Map<String, MatchRecord> _records() => {for (final r in Store.archive) r.rid: r};
+
+  static bool _entryMatches(LogEntry e, StatsFilter f, Map<String, MatchRecord>? recs) {
+    if (f.mode == null) return true;
+    if (e.mode != f.mode) return false;
+    if (f.start == null) return true;
+    final r = recs?[e.rid];
+    return r != null && f.matchesRecord(r);
+  }
+
+  /// Filter, die für einen Spieler sinnvoll sind: „Alle“, dann jeder gespielte Modus
+  /// (X01 zusätzlich je Startpunktzahl, wenn mehr als eine gespielt wurde).
+  static List<StatsFilter> filtersFor(String pid) {
+    final played = {for (final e in Store.log) if (e.pid == pid) e.mode};
+    final starts = <int>{};
+    for (final r in Store.archive) {
+      final s = (r.options['start'] as num?)?.toInt();
+      if (r.mode == 'x01' && s != null && indexOf(r, pid) >= 0) starts.add(s);
+    }
+    return _filters(played, starts);
+  }
+
+  /// Filter für den Direktvergleich: nur Modi, die beide zusammen gespielt haben.
+  static List<StatsFilter> filtersForPair(String a, String b) {
+    final played = <String>{};
+    final starts = <int>{};
+    for (final r in Store.archive) {
+      if (indexOf(r, a) < 0 || indexOf(r, b) < 0) continue;
+      played.add(r.mode);
+      if (r.mode == 'x01') {
+        final s = (r.options['start'] as num?)?.toInt();
+        if (s != null) starts.add(s);
+      }
+    }
+    return _filters(played, starts);
+  }
+
+  static List<StatsFilter> _filters(Set<String> played, Set<int> starts) => [
+        StatsFilter.all,
+        for (final m in modes)
+          if (played.contains(m.id)) ...[
+            StatsFilter(mode: m.id),
+            if (m.id == 'x01' && starts.length > 1)
+              for (final s in starts.toList()..sort()) StatsFilter(mode: 'x01', start: s),
+          ],
+      ];
+
   /// Verlauf der X01-Werte pro Match.
-  static List<TimelinePoint> timeline(String pid, Period p) {
+  static List<TimelinePoint> timeline(String pid, Period p, {StatsFilter f = StatsFilter.all}) {
     final from = p.since()?.millisecondsSinceEpoch ?? 0;
     final pts = <TimelinePoint>[];
+    if (!f.isAll && !f.isX01) return pts;
+    final recs = f.start == null ? null : _records();
     for (final e in Store.log) {
       if (e.pid != pid || e.mode != 'x01' || e.t < from || e.d.x01.darts == 0) continue;
+      if (!_entryMatches(e, f, recs)) continue;
       final x = e.d.x01;
       pts.add(TimelinePoint(DateTime.fromMillisecondsSinceEpoch(e.t), x.average, x.coRate, x.first9));
     }
@@ -140,11 +224,12 @@ class Analytics {
   }
 
   /// Alle archivierten Matches eines Spielers, neueste zuerst.
-  static List<MatchSummary> history(String pid, {Period p = Period.all, String? mode}) {
+  static List<MatchSummary> history(String pid,
+      {Period p = Period.all, String? mode, StatsFilter f = StatsFilter.all}) {
     final from = p.since()?.millisecondsSinceEpoch ?? 0;
     final out = <MatchSummary>[];
     for (final r in Store.archive.reversed) {
-      if (r.t < from || (mode != null && r.mode != mode)) continue;
+      if (r.t < from || (mode != null && r.mode != mode) || !f.matchesRecord(r)) continue;
       final i = indexOf(r, pid);
       if (i < 0) continue;
       try {
@@ -201,11 +286,11 @@ class Analytics {
     return out.where((l) => l.visits.isNotEmpty).toList();
   }
 
-  /// Direktvergleich: X01-Matches, in denen beide gespielt haben.
-  static HeadToHead headToHead(String a, String b) {
+  /// Direktvergleich: Matches, in denen beide gespielt haben (optional nur ein Modus).
+  static HeadToHead headToHead(String a, String b, {StatsFilter f = StatsFilter.all}) {
     final h = HeadToHead();
     for (final r in Store.archive.reversed) {
-      if (r.mode != 'x01') continue;
+      if (!f.matchesRecord(r)) continue;
       final ia = indexOf(r, a);
       final ib = indexOf(r, b);
       if (ia < 0 || ib < 0) continue;
@@ -215,28 +300,31 @@ class Analytics {
       } catch (_) {
         continue;
       }
-      if (!e.finished || e is! X01Game) continue;
+      if (!e.finished) continue;
       h.matches++;
       final res = e.results();
       final ra = res.firstWhere((x) => x.playerIndex == ia).rank;
       final rb = res.firstWhere((x) => x.playerIndex == ib).rank;
       if (ra < rb) h.wins[0]++;
       if (rb < ra) h.wins[1]++;
-      h.legs[0] += e.legsTotal[ia];
-      h.legs[1] += e.legsTotal[ib];
-      h.avg[0].merge(e.stats[ia]);
-      h.avg[1].merge(e.stats[ib]);
+      if (e is X01Game) {
+        h.x01Matches++;
+        h.legs[0] += e.legsTotal[ia];
+        h.legs[1] += e.legsTotal[ib];
+        h.avg[0].merge(e.stats[ia]);
+        h.avg[1].merge(e.stats[ib]);
+      }
       h.list.add(MatchSummary(r, e, ia));
     }
     return h;
   }
 
   /// Trefferquote je Double: jeder Dart auf einen Rest, bei dem ein Double das Leg beendet.
-  static List<DoubleRate> doubles(String pid, Period p) {
+  static List<DoubleRate> doubles(String pid, Period p, {StatsFilter f = StatsFilter.all}) {
     final from = p.since()?.millisecondsSinceEpoch ?? 0;
     final rates = {for (var i = 1; i <= 20; i++) i: DoubleRate('D$i'), 25: DoubleRate('Bull')};
     for (final r in Store.archive) {
-      if (r.mode != 'x01' || r.t < from || r.options['doubleOut'] != true) continue;
+      if (r.mode != 'x01' || r.t < from || r.options['doubleOut'] != true || !f.matchesRecord(r)) continue;
       final me = indexOf(r, pid);
       if (me < 0) continue;
       final GameEngine e0;

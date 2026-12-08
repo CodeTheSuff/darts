@@ -6,6 +6,7 @@ import '../data/sound.dart';
 import '../data/storage.dart';
 import '../games/engine.dart';
 import '../models/dart.dart';
+import 'celebration_fx.dart';
 import 'dartboard.dart';
 import 'theme.dart';
 
@@ -97,7 +98,14 @@ class CelebrationOverlay extends StatefulWidget {
 }
 
 class _CelebrationOverlayState extends State<CelebrationOverlay> with SingleTickerProviderStateMixin {
-  late final double duration = switch (widget.kind) {
+  /// Eigene Animation je 10er-Stufe ab 100 bzw. je Finish-Stufe (170 = Big Fish).
+  late final Fx? _fx = switch (widget.kind) {
+    CelebrationKind.ton || CelebrationKind.ton40 => fxForScore(widget.value),
+    CelebrationKind.highFinish => fxForFinish(widget.value),
+    _ => null,
+  };
+
+  late final double duration = _fx?.duration ?? switch (widget.kind) {
     CelebrationKind.ton => 3.6,
     CelebrationKind.ton40 => 4.1,
     CelebrationKind.max180 => 7.4,
@@ -143,6 +151,8 @@ class _CelebrationOverlayState extends State<CelebrationOverlay> with SingleTick
     final col = widget.color;
     final rnd = Random(widget.kind.index * 31 + (widget.value ?? 0));
     const board = Offset(0.5, 0.47);
+    final fx = _fx;
+    if (fx != null) return _fxBursts(fx, board, rnd);
     switch (widget.kind) {
       case CelebrationKind.ton:
         return [
@@ -225,6 +235,86 @@ class _CelebrationOverlayState extends State<CelebrationOverlay> with SingleTick
     }
   }
 
+  List<_Burst> _fxBursts(Fx fx, Offset board, Random rnd) {
+    final acc = fx.accent(widget.color);
+    List<_Burst> rockets(int n, double from, double gap, List<List<Color>> pals) => [
+          for (var i = 0; i < n; i++)
+            () {
+              final x = 0.14 + rnd.nextDouble() * 0.72;
+              final y = i.isEven ? 0.07 + rnd.nextDouble() * 0.12 : 0.76 + rnd.nextDouble() * 0.1;
+              return _Burst(from + i * gap + rnd.nextDouble() * 0.15, Offset(x, y), 90 + rnd.nextInt(40),
+                  1.1 + rnd.nextDouble() * 0.4, pals[i % pals.length], 40 + i,
+                  rocket: true, launchX: x + (rnd.nextDouble() - 0.5) * 0.1);
+            }(),
+        ];
+    switch (fx) {
+      case Fx.ton100:
+        return [_Burst(0.35, board, 70, 1.0, [acc, Colors.white], 1)];
+      case Fx.ton110:
+        return [_Burst(0.32, board, 60, 1.1, [acc, Colors.white], 1)];
+      case Fx.ton120:
+        return [_Burst(1.2, board, 80, 1.2, [acc, FxColors.pink, Colors.white], 1)];
+      case Fx.ton130:
+        return [_Burst(0.35, board, 70, 1.1, [acc, const Color(0xFFFFC14D), Colors.white], 1)];
+      case Fx.ton140:
+        return [
+          _Burst(0.30, board, 90, 1.2, [acc, Colors.white, widget.color], 1),
+          _Burst(0.30, board, 0, 1.2, [acc], 2, ring: true),
+          ...rockets(6, 0.7, 0.45, [
+            [C.gold, Colors.white],
+            [widget.color, Colors.white],
+            [const Color(0xFFFF8A5B), C.gold],
+          ]),
+        ];
+      case Fx.ton150:
+        return [
+          _Burst(0.3, board, 80, 1.2, [acc, Colors.white], 1),
+          _Burst(0.3, board, 0, 1.2, [acc], 2, ring: true),
+        ];
+      case Fx.ton160:
+        return [
+          _Burst(1.4, board, 120, 1.6, [acc, Colors.white, FxColors.electric], 1),
+          _Burst(1.4, board, 0, 1.6, [Colors.white], 2, ring: true),
+        ];
+      case Fx.ton170:
+        return [
+          _Burst(0.30, board, 110, 1.4, [acc, C.gold, Colors.white], 1),
+          _Burst(0.30, board, 0, 1.5, [acc], 2, ring: true),
+          _Burst(1.0, const Offset(0.22, 0.25), 60, 0.9, [C.gold, Colors.white], 3),
+          _Burst(1.3, const Offset(0.78, 0.28), 60, 0.9, [acc, Colors.white], 4),
+        ];
+      case Fx.finish:
+        return [
+          _Burst(0.35, board, 100, 1.2, [C.gold, Colors.white, widget.color], 1),
+          _Burst(0.35, board, 0, 1.3, [C.gold], 2, ring: true),
+        ];
+      case Fx.bigFinish:
+        return [
+          _Burst(0.35, board, 110, 1.3, [C.gold, Colors.white, widget.color], 1),
+          _Burst(0.35, board, 0, 1.3, [C.gold], 2, ring: true),
+          _Burst(1.1, const Offset(0.3, 0.22), 60, 0.9, [C.gold, Colors.white], 3),
+          _Burst(1.4, const Offset(0.7, 0.26), 60, 0.9, [widget.color, C.gold], 4),
+        ];
+      case Fx.monsterFinish:
+        return [
+          _Burst(0.35, board, 130, 1.4, [C.gold, Colors.white, widget.color], 1),
+          _Burst(0.35, board, 0, 1.5, [C.gold], 2, ring: true),
+          ...rockets(9, 0.8, 0.42, [
+            [C.gold, Colors.white],
+            [const Color(0xFFFF5C8A), const Color(0xFFFFC2D4)],
+            [const Color(0xFF5AA9FF), Colors.white],
+            [widget.color, Colors.white],
+          ]),
+        ];
+      case Fx.bigFish:
+        // Spritzer, wenn der Fisch an der Scheibe vorbeizieht
+        return [
+          _Burst(2.5, board, 70, 1.0, [const Color(0xFFB3E5FC), Colors.white, C.gold], 1),
+          _Burst(2.5, board, 0, 1.1, [const Color(0xFFB3E5FC)], 2, ring: true),
+        ];
+    }
+  }
+
   List<_Particle> _makeParticles(_Burst b) {
     final rnd = Random(b.seed * 97 + widget.kind.index);
     return List.generate(b.count, (_) {
@@ -242,6 +332,8 @@ class _CelebrationOverlayState extends State<CelebrationOverlay> with SingleTick
 
   String get _label {
     if (widget.label != null) return widget.label!;
+    final fx = _fx;
+    if (fx != null) return fx.label;
     return switch (widget.kind) {
       CelebrationKind.ton => 'TON!',
       CelebrationKind.ton40 => 'TON 40!',
@@ -271,7 +363,8 @@ class _CelebrationOverlayState extends State<CelebrationOverlay> with SingleTick
           final shake = Offset(sin(t * 63) * shakeAmp, cos(t * 51) * shakeAmp);
           final size = MediaQuery.sizeOf(context);
           final boardSize = min(size.width * 0.74, 320.0);
-          final accent = switch (widget.kind) {
+          final fx = _fx;
+          final accent = fx?.accent(widget.color) ?? switch (widget.kind) {
             CelebrationKind.max180 || CelebrationKind.highFinish => C.gold,
             CelebrationKind.washingMachine => _WasherPainter.water,
             _ => widget.color,
@@ -295,6 +388,11 @@ class _CelebrationOverlayState extends State<CelebrationOverlay> with SingleTick
                   ),
                 ),
               ),
+              if (fx != null)
+                Opacity(
+                  opacity: fadeOut,
+                  child: CustomPaint(painter: FxPainter(fx, t, accent)),
+                ),
               Opacity(
                 opacity: fadeOut,
                 child: CustomPaint(
@@ -315,7 +413,7 @@ class _CelebrationOverlayState extends State<CelebrationOverlay> with SingleTick
                             child: _GlowText(
                               _label,
                               color: accent,
-                              size: is180 ? 22 : 28,
+                              size: is180 || _label.length > 11 ? 22 : 28,
                               spacing: is180 ? 3 : 4,
                             ),
                           ),
@@ -351,7 +449,7 @@ class _CelebrationOverlayState extends State<CelebrationOverlay> with SingleTick
                               scale: 0.4 + 0.6 * Curves.elasticOut.transform(((t - 0.25) / 0.9).clamp(0.0, 1.0)),
                               child: _GlowText(
                                 '${widget.value}',
-                                color: is180 ? C.gold : Colors.white,
+                                color: is180 || fx == Fx.bigFish ? C.gold : Colors.white,
                                 family: numFont,
                                 size: is180 ? 96 : 76,
                                 spacing: -2,
@@ -382,6 +480,11 @@ class _CelebrationOverlayState extends State<CelebrationOverlay> with SingleTick
                   ),
                 ),
               ),
+              if (fx != null)
+                Opacity(
+                  opacity: fadeOut,
+                  child: CustomPaint(painter: FxPainter(fx, t, accent, front: true)),
+                ),
             ],
           );
         },

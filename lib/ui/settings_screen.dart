@@ -121,7 +121,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _slider(),
             _switch(Icons.vibration_rounded, 'Vibration', 'Kurzes Feedback beim Tippen', Store.vibration,
                 (v) => setState(() => Store.vibration = v)),
-            _switch(Icons.celebration_rounded, 'Jubel-Animationen', '180, Ton+, Leg- und Match-Gewinn',
+            _switch(Icons.celebration_rounded, 'Jubel-Animationen', 'Ab 100 je 10 Punkte, High Finish, Big Fish, Siege',
                 Store.celebrations, (v) => setState(() => Store.celebrations = v)),
           ]),
           const SizedBox(height: 14),

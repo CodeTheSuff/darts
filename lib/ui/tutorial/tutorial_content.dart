@@ -619,7 +619,7 @@ Widget _callouts() => TutFrame(
         ]),
         const SizedBox(height: 14),
         const MockSetting(Icons.record_voice_over_rounded, 'Ansagen (Sounds)', 'Bei verbundener Anzeige spielt nur die Anzeige', toggle: true),
-        const MockSetting(Icons.celebration_rounded, 'Jubel-Animationen', '180, Ton+, Leg- und Match-Gewinn', toggle: true),
+        const MockSetting(Icons.celebration_rounded, 'Jubel-Animationen', 'Ab 100 je 10 Punkte, High Finish, Big Fish, Siege', toggle: true),
       ]),
     );
 
@@ -631,6 +631,17 @@ Widget _statsScreen(String spot) => TutFrame(
           on: spot == 'period',
           child: Wrap(spacing: 6, children: [
             for (final (i, p) in Period.values.indexed) MockChip(p.label, on: i == 0),
+          ]),
+        ),
+        const SizedBox(height: 6),
+        Spot(
+          on: spot == 'modes',
+          child: Wrap(spacing: 6, runSpacing: 6, children: const [
+            MockChip('Alle Modi', on: true),
+            MockChip('X01'),
+            MockChip('501'),
+            MockChip('Cricket'),
+            MockChip('Around the Clock'),
           ]),
         ),
         const SizedBox(height: 10),
@@ -945,7 +956,9 @@ List<TutChapter> buildTutorial() {
             'Nach jeder Aufnahme von ${Callouts.minScore} bis ${Callouts.maxScore} wird die Punktzahl angesagt, auch beim Checkout. Dazu „Bullseye“ bei jedem Bull 50, „1“ wenn im X01-Match oder Turnier alle drei Pfeile in der 1 landen, und „You win“ am Ende.',
             (_) => _callouts()),
         TutPage('Jubel-Animationen',
-            'Bei Ton+, 140+, 180, hohen Finishes und Siegen gibt es eine Animation – bei 180 mit Feuerwerk. Bei der Waschmaschine (20, 5 und 1 in einer Aufnahme) schleudert die Scheibe in einer Waschmaschine.',
+            'Ab 100 Punkten in einer Aufnahme hat jede 10er-Stufe ihre eigene Animation: Schockwelle (100), Blitze (110), Wirbel (120), Flammen (130), Feuerwerk (140), Meteore (150), Warp (160), Goldregen (170) – und bei 180 die große Show. '
+            'High Finishes ab 100 bekommen Konfetti, ab 130 Scheinwerfer, ab 160 Feuerwerk. Beim 170er-Finish, dem Big Fish, schwimmt ein großer Fisch durchs Bild. '
+            'Bei der Waschmaschine (20, 5 und 1 in einer Aufnahme) schleudert die Scheibe in einer Waschmaschine.',
             (_) => _callouts()),
       ],
       tryLabel: 'Einstellungen öffnen',
@@ -955,7 +968,7 @@ List<TutChapter> buildTutorial() {
       id: 'stats',
       title: 'Statistik & Verlauf',
       icon: Icons.insights_rounded,
-      summary: 'Spieler, Zeiträume, Vergleich, Doubles, Erfolge',
+      summary: 'Spieler, Zeiträume, Modus-Filter, Vergleich, Doubles, Erfolge',
       pages: [
         TutPage('Zeitraum',
             'Oben wählst du, welcher Zeitraum zählt: gesamt, 30 Tage, 7 Tage oder heute.',
@@ -963,8 +976,11 @@ List<TutChapter> buildTutorial() {
         TutPage('Spieler',
             'Für jeden Spieler: Average, Verlauf, Bestwerte und die Ergebnisse aller Modi. Wer zuletzt gespielt hat, steht oben.',
             (_) => _statsScreen('players')),
+        TutPage('Nach Modus filtern',
+            'Unter dem Zeitraum wählst du den Spielmodus: alle Modi, X01 (bei mehreren Varianten auch nur 301, 501 oder 701) oder ein einzelnes Training bzw. Minispiel. Historie und Doppel-Analyse übernehmen die Auswahl.',
+            (_) => _statsScreen('modes')),
         TutPage('Direktvergleich',
-            'Zwei Spieler gegeneinander: Bilanz, Averages und gemeinsame Spiele.',
+            'Zwei Spieler gegeneinander: Bilanz, Averages und gemeinsame Spiele – auch hier nach Modus filterbar, also z. B. nur Cricket oder nur 501.',
             (_) => _statsScreen('compare')),
         TutPage('Doppel-Analyse',
             'Auf welche Doubles du wie oft wirfst und wie oft du triffst.',
@@ -987,7 +1003,7 @@ List<TutChapter> buildTutorial() {
             (_) => _settings(const [
                   (Icons.volume_up_rounded, 'Ton', 'Soundeffekte bei Würfen und Erfolgen', true),
                   (Icons.vibration_rounded, 'Vibration', 'Kurzes Feedback beim Tippen', true),
-                  (Icons.celebration_rounded, 'Jubel-Animationen', '180, Ton+, Leg- und Match-Gewinn', true),
+                  (Icons.celebration_rounded, 'Jubel-Animationen', 'Ab 100 je 10 Punkte, High Finish, Big Fish, Siege', true),
                 ])),
         TutPage('Spiel',
             '„Checkout-Hilfe“ zeigt im X01 den Finish-Weg. „Single Out anbieten“ hilft, wenn jemand im Double festhängt. „Ansagen (Sounds)“ schaltet die Ansagen. „Bot-Tempo“ bestimmt, wie schnell Bots werfen.',

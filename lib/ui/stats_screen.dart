@@ -44,6 +44,40 @@ Widget _grid(List<(String, String)> items) => GridView.count(
       ],
     );
 
+/// Chip-Leiste zum Filtern nach Spielmodus (nur sichtbar, wenn es etwas zu wählen gibt).
+Widget modeFilterBar(List<StatsFilter> filters, StatsFilter selected, ValueChanged<StatsFilter> onChanged) {
+  if (filters.length < 2) return const SizedBox.shrink();
+  return Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: Wrap(
+      key: const ValueKey('modeFilter'),
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final f in filters)
+          ChoiceChip(
+              label: Text(f.label),
+              selected: f == selected,
+              showCheckmark: false,
+              visualDensity: VisualDensity.compact,
+              selectedColor: C.accent,
+              backgroundColor: C.surface,
+              side: BorderSide(color: f == selected ? C.accent : C.line),
+              labelStyle: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+                color: f == selected ? C.onAccent : C.muted2,
+              ),
+              onSelected: (_) => onChanged(f),
+            ),
+      ],
+    ),
+  );
+}
+
+/// Ausführliche Bezeichnung eines Filters („X01 · 501“ statt nur „501“).
+String filterTitle(StatsFilter f) => f.isX01 && f.start != null ? 'X01 · ${f.start}' : f.label;
+
 class _Empty extends StatelessWidget {
   const _Empty(this.text);
   final String text;
@@ -169,6 +203,7 @@ class PlayerStatsScreen extends StatefulWidget {
 
 class _PlayerStatsScreenState extends State<PlayerStatsScreen> {
   Period _period = Period.all;
+  StatsFilter _filter = StatsFilter.all;
   int _metric = 0; // 0 Average, 1 Checkout, 2 First 9
 
   Profile get profile => widget.profile;
@@ -198,12 +233,16 @@ class _PlayerStatsScreenState extends State<PlayerStatsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final s = Analytics.statsFor(profile.id, _period);
+    final filters = Analytics.filtersFor(profile.id);
+    if (!filters.contains(_filter)) _filter = StatsFilter.all;
+    final f = _filter;
+    final showX01 = f.isAll || f.isX01;
+    final s = Analytics.statsFor(profile.id, _period, f: f);
     final x = s.x01;
     final hits = Map.of(x.hits)..remove('Miss');
     final top = hits.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     final totalHits = x.hits.values.fold(0, (a, b) => a + b);
-    final tl = Analytics.timeline(profile.id, _period);
+    final tl = Analytics.timeline(profile.id, _period, f: f);
     final values = [
       for (final p in tl)
         switch (_metric) {
@@ -212,9 +251,9 @@ class _PlayerStatsScreenState extends State<PlayerStatsScreen> {
           _ => p.average,
         }
     ];
-    final history = Analytics.history(profile.id, p: _period);
+    final history = Analytics.history(profile.id, p: _period, f: f);
     final ach = Analytics.achievements(profile.id);
-    final doubles = Analytics.doubles(profile.id, _period).where((d) => d.attempts > 0).toList()
+    final doubles = Analytics.doubles(profile.id, _period, f: f).where((d) => d.attempts > 0).toList()
       ..sort((a, b) => b.attempts.compareTo(a.attempts));
 
     return Scaffold(
@@ -237,14 +276,19 @@ class _PlayerStatsScreenState extends State<PlayerStatsScreen> {
               style: segStyle(),
             ),
           ),
-          if (_period != Period.all)
+          modeFilterBar(filters, f, (v) => setState(() => _filter = v)),
+          if (_period != Period.all || !f.isAll)
             Padding(
               padding: const EdgeInsets.only(top: 6, left: 4),
-              child: Text('Werte aus der Zeit vor dem Update zählen nur zu „Gesamt“.',
+              child: Text(
+                  f.isAll
+                      ? 'Werte aus der Zeit vor dem Update zählen nur zu „Gesamt“.'
+                      : 'Nur ${filterTitle(f)}. Werte aus der Zeit vor Version 2.0 zählen nur zu „Alle Modi“.',
                   style: TextStyle(color: C.muted, fontSize: 12)),
             ),
           const SizedBox(height: 8),
-          _title('X01'),
+          if (showX01) ...[
+          _title(filterTitle(f.isAll ? const StatsFilter(mode: 'x01') : f)),
           if (x.matches == 0 && x.darts == 0)
             const _Empty('Keine X01-Matches im Zeitraum.')
           else
@@ -294,14 +338,16 @@ class _PlayerStatsScreenState extends State<PlayerStatsScreen> {
               ],
             ),
           ),
+          ],
           const SizedBox(height: 6),
           _navCard(
             context,
             Icons.history_rounded,
             'Match-Historie',
             history.isEmpty ? 'Noch keine Matches im Zeitraum' : '${history.length} Matches · zuletzt ${_d(history.first.date)}',
-            HistoryScreen(pid: profile.id, name: profile.name),
+            HistoryScreen(pid: profile.id, name: profile.name, period: _period, filter: f),
           ),
+          if (showX01)
           _navCard(
             context,
             Icons.adjust_rounded,
@@ -309,9 +355,10 @@ class _PlayerStatsScreenState extends State<PlayerStatsScreen> {
             doubles.isEmpty
                 ? 'Noch keine Würfe auf ein Double'
                 : 'Am häufigsten: ${doubles.take(3).map((d) => '${d.label} ${d.rate.round()} %').join(' · ')}',
-            DoublesScreen(pid: profile.id, name: profile.name, color: color),
+            DoublesScreen(pid: profile.id, name: profile.name, color: color, filter: f),
             tint: C.dbl,
           ),
+          if (f.isAll)
           _navCard(
             context,
             Icons.military_tech_rounded,
@@ -320,7 +367,7 @@ class _PlayerStatsScreenState extends State<PlayerStatsScreen> {
             AchievementsScreen(pid: profile.id, name: profile.name),
             tint: C.gold,
           ),
-          if (hits.isNotEmpty) ...[
+          if (showX01 && hits.isNotEmpty) ...[
             const SizedBox(height: 14),
             _title('Trefferverteilung'),
             Container(
@@ -377,9 +424,11 @@ class _PlayerStatsScreenState extends State<PlayerStatsScreen> {
               ('Siegquote', '${(s.tournamentWins / s.tournaments * 100).round()} %'),
             ]),
           ],
-          const SizedBox(height: 14),
-          _title('Training & Minispiele'),
-          ..._modes(s),
+          if (!f.isX01) ...[
+            const SizedBox(height: 14),
+            _title(f.isAll ? 'Training & Minispiele' : f.label),
+            ..._modes(s),
+          ],
         ],
       ),
     );
@@ -387,6 +436,22 @@ class _PlayerStatsScreenState extends State<PlayerStatsScreen> {
 
   List<Widget> _modes(PlayerStats s) {
     final rows = <Widget>[];
+    // Ein einzelner Modus gewählt: ausführliche Kennzahlen statt der kurzen Zeile
+    if (!_filter.isAll && !_filter.isX01) {
+      final m = modes.where((m) => m.id == _filter.mode).firstOrNull;
+      final ms = s.modes[_filter.mode];
+      if (m != null && ms != null && ms.played > 0) {
+        final best = ms.best;
+        return [
+          _grid([
+            ('Gespielt', '${ms.played}'),
+            ('Siege', '${ms.wins}'),
+            ('Siegquote', '${(ms.wins / ms.played * 100).round()} %'),
+            if (m.metricLabel != null) (m.metricLabel!, best == null ? '–' : best is double ? fmt1(best) : '$best'),
+          ]),
+        ];
+      }
+    }
     for (final m in modes.where((m) => m.id != 'x01')) {
       final ms = s.modes[m.id];
       if (ms == null || ms.played == 0) continue;
@@ -418,7 +483,9 @@ class _PlayerStatsScreenState extends State<PlayerStatsScreen> {
         ),
       ));
     }
-    return rows.isEmpty ? [const _Empty('Keine Trainings- oder Minispiele im Zeitraum.')] : rows;
+    return rows.isEmpty
+        ? [_Empty(_filter.isAll ? 'Keine Trainings- oder Minispiele im Zeitraum.' : 'Keine ${_filter.label}-Spiele im Zeitraum.')]
+        : rows;
   }
 
   Widget _botRow(String label, List<int> rec) {
@@ -460,20 +527,27 @@ class _PlayerStatsScreenState extends State<PlayerStatsScreen> {
 // =================================================================== Historie
 
 class HistoryScreen extends StatelessWidget {
-  const HistoryScreen({super.key, required this.pid, required this.name});
+  const HistoryScreen(
+      {super.key, required this.pid, required this.name, this.period = Period.all, this.filter = StatsFilter.all});
   final String pid;
   final String name;
+  final Period period;
+  final StatsFilter filter;
 
   @override
   Widget build(BuildContext context) {
-    final list = Analytics.history(pid);
+    final list = Analytics.history(pid, p: period, f: filter);
+    final what = [if (!filter.isAll) filterTitle(filter), if (period != Period.all) period.label];
     return Scaffold(
-      appBar: AppBar(title: Text('Historie · $name')),
+      appBar: AppBar(title: Text(['Historie · $name', ...what].join(' · '))),
       body: list.isEmpty
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(32),
-                child: Text('Noch keine Matches gespeichert. Matches ab Version 2.0 erscheinen hier.',
+                child: Text(
+                    what.isEmpty
+                        ? 'Noch keine Matches gespeichert. Matches ab Version 2.0 erscheinen hier.'
+                        : 'Keine Matches für diese Auswahl.',
                     textAlign: TextAlign.center, style: TextStyle(color: C.muted)),
               ),
             )
@@ -676,6 +750,7 @@ class HeadToHeadScreen extends StatefulWidget {
 class _HeadToHeadScreenState extends State<HeadToHeadScreen> {
   late String _a = widget.a;
   late String _b = widget.b;
+  StatsFilter _filter = StatsFilter.all;
 
   Widget _picker(String value, ValueChanged<String> onChanged, Color col) {
     final profiles = Store.profiles;
@@ -704,7 +779,9 @@ class _HeadToHeadScreenState extends State<HeadToHeadScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final h = Analytics.headToHead(_a, _b);
+    final filters = _a == _b ? const [StatsFilter.all] : Analytics.filtersForPair(_a, _b);
+    if (!filters.contains(_filter)) _filter = StatsFilter.all;
+    final h = Analytics.headToHead(_a, _b, f: _filter);
     final ca = C.players[0];
     final cb = C.players[1];
     Widget row(String label, String l, String r, {bool? leftBetter}) => Padding(
@@ -750,11 +827,14 @@ class _HeadToHeadScreenState extends State<HeadToHeadScreen> {
               _picker(_b, (v) => setState(() => _b = v), cb),
             ],
           ),
+          modeFilterBar(filters, _filter, (v) => setState(() => _filter = v)),
           const SizedBox(height: 12),
           if (_a == _b)
             const _Empty('Wähle zwei verschiedene Spieler.')
           else if (h.matches == 0)
-            const _Empty('Die beiden haben noch kein X01-Match gegeneinander gespielt (ab Version 2.0 gespeichert).')
+            _Empty(_filter.isAll
+                ? 'Die beiden haben noch kein Match gegeneinander gespielt (ab Version 2.0 gespeichert).'
+                : 'Noch kein ${filterTitle(_filter)}-Match gegeneinander.')
           else ...[
             GlowCard(
               strength: 0.06,
@@ -774,7 +854,14 @@ class _HeadToHeadScreenState extends State<HeadToHeadScreen> {
                     ],
                   ),
                   Text('${h.matches} Matches · Siege', style: TextStyle(color: C.muted)),
+                  if (h.x01Matches > 0) ...[
                   const Divider(height: 24),
+                  if (h.x01Matches < h.matches)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text('X01-Werte aus ${h.x01Matches} Matches',
+                          style: TextStyle(color: C.muted, fontSize: 12)),
+                    ),
                   row('Legs', '${h.legs[0]}', '${h.legs[1]}', leftBetter: better(h.legs[0], h.legs[1])),
                   row('3-Dart-Ø', fmt1(xa.average), fmt1(xb.average), leftBetter: better(xa.average, xb.average)),
                   row('First 9 Ø', fmt1(xa.first9), fmt1(xb.first9), leftBetter: better(xa.first9, xb.first9)),
@@ -785,6 +872,7 @@ class _HeadToHeadScreenState extends State<HeadToHeadScreen> {
                   row('Höchstes Finish', '${xa.highestFinish}', '${xb.highestFinish}',
                       leftBetter: better(xa.highestFinish, xb.highestFinish)),
                   row('180er', '${xa.c180}', '${xb.c180}', leftBetter: better(xa.c180, xb.c180)),
+                  ],
                 ],
               ),
             ),
@@ -799,7 +887,8 @@ class _HeadToHeadScreenState extends State<HeadToHeadScreen> {
                 child: Row(
                   children: [
                     Expanded(child: Text(_d(m.date), style: TextStyle(color: C.muted))),
-                    Text(m.engine.title, style: TextStyle(color: C.muted, fontSize: 12)),
+                    Text(m.record.mode == 'x01' ? m.engine.title : modeById(m.record.mode).name,
+                        style: TextStyle(color: C.muted, fontSize: 12)),
                     const SizedBox(width: 12),
                     Text(m.won ? 'Sieg' : 'Niederlage',
                         style: TextStyle(fontWeight: FontWeight.w800, color: m.won ? ca : cb)),
@@ -816,10 +905,12 @@ class _HeadToHeadScreenState extends State<HeadToHeadScreen> {
 // =================================================================== Doppel-Analyse
 
 class DoublesScreen extends StatefulWidget {
-  const DoublesScreen({super.key, required this.pid, required this.name, required this.color});
+  const DoublesScreen(
+      {super.key, required this.pid, required this.name, required this.color, this.filter = StatsFilter.all});
   final String pid;
   final String name;
   final Color color;
+  final StatsFilter filter;
 
   @override
   State<DoublesScreen> createState() => _DoublesScreenState();
@@ -830,7 +921,7 @@ class _DoublesScreenState extends State<DoublesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final rates = Analytics.doubles(widget.pid, _period);
+    final rates = Analytics.doubles(widget.pid, _period, f: widget.filter);
     final used = rates.where((r) => r.attempts > 0).toList()..sort((a, b) => b.attempts.compareTo(a.attempts));
     final heat = {
       for (final r in rates)
@@ -839,7 +930,10 @@ class _DoublesScreenState extends State<DoublesScreen> {
     final total = rates.fold(0, (a, r) => a + r.attempts);
     final hits = rates.fold(0, (a, r) => a + r.hits);
     return Scaffold(
-      appBar: AppBar(title: Text('Doppel · ${widget.name}')),
+      appBar: AppBar(
+          title: Text(widget.filter.start == null
+              ? 'Doppel · ${widget.name}'
+              : 'Doppel · ${widget.name} · ${widget.filter.start}')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
