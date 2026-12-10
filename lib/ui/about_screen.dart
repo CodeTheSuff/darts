@@ -9,13 +9,17 @@ import '../data/storage.dart';
 import 'logo.dart';
 import 'theme.dart';
 
-const appVersion = '3.4.0';
+const appVersion = '3.5.0';
 
 /// Android versionCode (muss zu pubspec.yaml passen) – für den Update-Vergleich mit dem Server.
-const appBuild = 24;
+const appBuild = 25;
 
 /// Neuerungen je Version (neueste zuerst).
 const changelog = <String, List<(IconData, String, String)>>{
+  '3.5.0': [
+    (Icons.text_fields_rounded, 'Neues Minispiel DART', 'Überbiete den Wurf deines Vorgängers – wer es nicht schafft, bekommt einen Buchstaben. Wer DART hat, ist raus. Auch mit Bot und online'),
+    (Icons.phone_iphone_rounded, 'iPhone: ganzer Bildschirm', 'Als App vom Home-Bildschirm füllt Darts jetzt den ganzen Bildschirm – kein grauer Balken mehr unten'),
+  ],
   '3.4.0': [
     (Icons.set_meal_rounded, 'Big Fish', 'Beim 170er-Finish schwimmt ein großer Fisch durchs Bild'),
     (Icons.emoji_events_rounded, 'High-Finish-Animationen', 'Ab 100 Konfetti, ab 130 Scheinwerfer, ab 160 Monster-Finish mit Feuerwerk'),

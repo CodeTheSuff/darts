@@ -6,6 +6,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> _tapText(WidgetTester tester, String text) async {
+  // Auf kleinen Bildschirmen liegt die Karte evtl. noch unterhalb (Liste baut sie erst beim Scrollen).
+  for (var i = 0; i < 10 && find.text(text).evaluate().isEmpty; i++) {
+    await tester.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -250));
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+  await tester.ensureVisible(find.text(text).first);
+  await tester.pump(const Duration(milliseconds: 300));
   await tester.tap(find.text(text).first);
   await tester.pump(const Duration(milliseconds: 50));
 }
@@ -14,7 +21,7 @@ void main() {
   for (final size in const [Size(412, 915), Size(360, 740)]) {
     testWidgets('X01 und Cricket laufen ohne Layoutfehler (${size.width.toInt()}×${size.height.toInt()})',
         (tester) async {
-      SharedPreferences.setMockInitialValues({'onboarded': true, 'seenVersion': '3.4.0', 'sound': false});
+      SharedPreferences.setMockInitialValues({'onboarded': true, 'seenVersion': '3.5.0', 'sound': false});
       await Store.init();
       tester.view.physicalSize = size * 3;
       tester.view.devicePixelRatio = 3;

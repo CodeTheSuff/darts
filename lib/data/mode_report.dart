@@ -94,7 +94,7 @@ List<StatRow> modeRows(ModeReport r, List<PlayerResult> results) {
   final byIndex = {for (final x in results) x.playerIndex: x};
   final id = r.modeId;
   final hasTargets = p.any((s) => s.targetDarts > 0);
-  final scoringLike = const {'scoring', 'highscore', 'catch40', 'checkout', '121'}.contains(id);
+  final scoringLike = const {'scoring', 'highscore', 'catch40', 'checkout', '121', 'dart'}.contains(id);
   return [
     StatRow('Ergebnis', [for (var i = 0; i < p.length; i++) byIndex[i]?.value ?? '–']),
     StatRow('Darts', [for (final s in p) '${s.darts}']),
@@ -116,7 +116,7 @@ List<StatRow> modeRows(ModeReport r, List<PlayerResult> results) {
     if (scoringLike) StatRow('Average', [for (final s in p) _f1(s.average)], compare: [for (final s in p) s.average]),
     StatRow('Beste Aufnahme', [for (final s in p) '${s.bestVisit}'],
         compare: [for (final s in p) s.bestVisit.toDouble()]),
-    if (id == 'scoring' || id == 'highscore')
+    if (id == 'scoring' || id == 'highscore' || id == 'dart')
       StatRow('100+ / 140+ / 180', [for (final s in p) '${s.c100} / ${s.c140} / ${s.c180}']),
   ];
 }

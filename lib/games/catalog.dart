@@ -1,4 +1,5 @@
 import '../models/player.dart';
+import 'dart_letters.dart';
 import 'engine.dart';
 import 'minigames.dart';
 import 'training.dart';
@@ -247,6 +248,22 @@ final List<ModeDef> modes = [
     ],
     minPlayers: 2,
     create: (p, c, s, seed) => KillerGame(p, c, startIndex: s, seed: seed),
+  ),
+  ModeDef(
+    id: 'dart',
+    name: 'DART',
+    category: ModeCategory.mini,
+    short: 'Überbiete den Wurf deines Vorgängers',
+    rules: 'Zuerst wird ausgebullt, der Sieger legt mit 3 Darts so viele Punkte wie möglich vor. '
+        'Der Nächste muss mindestens 1 Punkt mehr werfen – gleich viel reicht nicht. Schafft er es, '
+        'muss der Spieler nach ihm seinen Wert überbieten. Schafft er es nicht, bekommt er einen '
+        'Buchstaben (D, A, R, T) und wirft sofort noch einmal: Jetzt muss er seinen eigenen, zu '
+        'niedrigen Wurf überbieten – bis es klappt oder das Wort voll ist. Wer DART hat, scheidet aus, '
+        'und der Nächste muss dessen letzten Wurf überbieten. Wer als Letzter übrig ist, gewinnt.',
+    options: const [],
+    minPlayers: 2,
+    create: (p, c, s, seed) => DartLettersGame(p, c, startIndex: s, seed: seed),
+    metricLabel: 'Beste Aufnahme',
   ),
   ModeDef(
     id: 'shanghai',

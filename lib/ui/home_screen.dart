@@ -29,6 +29,7 @@ IconData modeIcon(String id) => switch (id) {
       'halveit' => Icons.call_split_rounded,
       'cricket' => Icons.grid_on_rounded,
       'killer' => Icons.whatshot_rounded,
+      'dart' => Icons.text_fields_rounded,
       'shanghai' => Icons.auto_awesome_rounded,
       'highscore' => Icons.emoji_events_rounded,
       'catch40' => Icons.timer_rounded,
@@ -125,7 +126,7 @@ class _HomeScreenState extends State<HomeScreen> {
           target: () => _navPart(2),
           icon: Icons.celebration_rounded,
           title: 'Minispiele',
-          text: 'Cricket, Killer, Shanghai und High Score für die Runde mit Freunden.',
+          text: 'Cricket, Killer, DART, Shanghai und High Score für die Runde mit Freunden.',
         ),
         CoachStep(
           target: () => rectOf(_kLink),

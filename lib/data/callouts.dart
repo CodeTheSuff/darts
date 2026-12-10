@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 
+import '../games/dart_letters.dart';
 import '../games/engine.dart';
 import '../games/x01.dart';
 import '../models/dart.dart';
@@ -57,7 +58,7 @@ class Callouts {
       // „1“ nur im X01-Match bzw. Turnierspiel, nicht in Trainings und Minispielen.
       if (e is X01Game && darts.length == 3 && darts.every((x) => x.field == 1)) {
         out.add('1');
-      } else if (e is X01Game && !ev.bust) {
+      } else if ((e is X01Game && !ev.bust) || e is DartLettersGame) {
         final score = sumOf(darts);
         if (score >= minScore && score <= maxScore) out.add('$score');
       }

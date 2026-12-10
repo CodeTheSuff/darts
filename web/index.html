@@ -47,6 +47,12 @@
       -webkit-tap-highlight-color: transparent;
       -webkit-text-size-adjust: 100%;
     }
+    /* iPhone-Home-Bildschirm-App: siehe Skript "ios-pwa-height" unten. Flutter setzt body auf
+       position:fixed; inset:0 (inline); hier wird die Höhe auf die echte Bildschirmhöhe gezogen. */
+    body.ios-pwa-full {
+      bottom: auto !important;
+      height: var(--app-h) !important;
+    }
     #splash {
       position: fixed;
       inset: 0;
@@ -94,6 +100,47 @@
     <div class="bar"></div>
     <div class="err">Darts konnte nicht geladen werden. Bitte prüfe die Verbindung und lade die Seite neu.</div>
   </div>
+  <!--
+    ios-pwa-height: Als Home-Bildschirm-App (navigator.standalone) mit "black-translucent" meldet
+    iOS die Fensterhöhe (Layout-Viewport, documentElement.clientHeight) um die Statusleiste zu
+    klein. Flutter nimmt genau diesen Wert als Größe; unten blieb ein grauer Streifen.
+    Hier wird die echte Höhe aus der Bildschirmgröße genommen (Home-Bildschirm-Apps füllen immer
+    den ganzen Bildschirm) und an body (CSS) und Flutter (clientHeight) weitergegeben.
+    Ist der Wert schon richtig (Safari, Android, künftiges iOS), ändert sich nichts.
+  -->
+  <script id="ios-pwa-height">
+    (function () {
+      if (window.navigator.standalone !== true) return;
+      var root = document.documentElement;
+      var desc = Object.getOwnPropertyDescriptor(Element.prototype, 'clientHeight');
+      if (!desc || !desc.get) return;
+      function nativeHeight() { return desc.get.call(root); }
+      function fullHeight() {
+        var h = nativeHeight();
+        var s = window.screen;
+        if (!s || !s.width || !s.height) return h;
+        // iOS dreht screen.width/height nicht mit: Hochformat = längere Seite.
+        var portrait = window.innerHeight >= window.innerWidth;
+        var screenH = portrait ? Math.max(s.width, s.height) : Math.min(s.width, s.height);
+        // Nur die fehlende Statusleiste ausgleichen, keine anderen Größenunterschiede.
+        return screenH > h && screenH - h <= 80 ? screenH : h;
+      }
+      function apply() {
+        var h = fullHeight();
+        var fix = h > nativeHeight();
+        root.style.setProperty('--app-h', h + 'px');
+        if (document.body) document.body.classList.toggle('ios-pwa-full', fix);
+      }
+      Object.defineProperty(root, 'clientHeight', {
+        configurable: true,
+        get: function () { return fullHeight(); },
+      });
+      apply();
+      window.addEventListener('resize', apply);
+      window.addEventListener('orientationchange', function () { setTimeout(apply, 300); });
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', apply);
+    })();
+  </script>
   <!-- Lädt die App (siehe web/flutter_bootstrap.js: lokales CanvasKit, eigener Service Worker). -->
   <script src="flutter_bootstrap.js" async></script>
 </body>

@@ -68,6 +68,9 @@ class _SetupScreenState extends State<SetupScreen> {
   bool _showRules = false;
 
   bool get _isX01 => widget.mode.id == 'x01';
+
+  /// Modi, in denen Bots mitspielen können.
+  bool get _botsAllowed => _isX01 || widget.mode.id == 'dart';
   int get _humans => _slots.where((s) => !s.isBot).length;
   bool get _hasBot => _slots.any((s) => s.isBot);
 
@@ -80,7 +83,7 @@ class _SetupScreenState extends State<SetupScreen> {
         final m = Map<String, dynamic>.from(p as Map);
         if (m['bot'] != null) {
           final bot = BotLevel.values.where((l) => l.name == m['bot']).firstOrNull;
-          if (_isX01) {
+          if (_botsAllowed) {
             _slots.add(_Slot.bot(bot, Color(m['color'] as int),
                 avg: (m['avg'] as int?) ?? 55, dbl: (m['dbl'] as int?) ?? 20));
           }
@@ -225,7 +228,7 @@ class _SetupScreenState extends State<SetupScreen> {
     final inRoster = {for (var i = 0; i < _slots.length; i++) _nameOf(i).toLowerCase()};
     final saved = Store.profiles.where((p) => !inRoster.contains(p.name.toLowerCase())).toList();
     final canAdd = _slots.length < maxPlayers && !_hasBot;
-    final canBot = _isX01 && _humans == 1 && !_hasBot;
+    final canBot = _botsAllowed && _humans == 1 && !_hasBot;
     final opts = _visibleOptions();
 
     final content = <Widget>[
