@@ -125,11 +125,23 @@
         // Nur die fehlende Statusleiste ausgleichen, keine anderen Größenunterschiede.
         return screenH > h && screenH - h <= 80 ? screenH : h;
       }
+      // Unsichtbarer Platzhalter bis zum echten unteren Bildschirmrand. Ohne Inhalt, der so weit
+      // reicht, zeichnet iOS die Seite nur bis zur (zu kleinen) gemeldeten Höhe, darunter bleibt
+      // der graue Streifen, auch wenn body und Flutter schon die volle Höhe haben.
+      // (body ist position:fixed und zählt dafür nicht mit.)
+      var spacer = document.createElement('div');
+      spacer.id = 'ios-pwa-spacer';
+      spacer.setAttribute('aria-hidden', 'true');
+      spacer.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:0;' +
+        'visibility:hidden;pointer-events:none';
       function apply() {
         var h = fullHeight();
         var fix = h > nativeHeight();
         root.style.setProperty('--app-h', h + 'px');
         if (document.body) document.body.classList.toggle('ios-pwa-full', fix);
+        spacer.style.height = h + 'px';
+        if (fix && !spacer.parentNode) root.appendChild(spacer);
+        if (!fix && spacer.parentNode) spacer.parentNode.removeChild(spacer);
       }
       Object.defineProperty(root, 'clientHeight', {
         configurable: true,

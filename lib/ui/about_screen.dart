@@ -9,13 +9,16 @@ import '../data/storage.dart';
 import 'logo.dart';
 import 'theme.dart';
 
-const appVersion = '3.5.0';
+const appVersion = '3.5.1';
 
 /// Android versionCode (muss zu pubspec.yaml passen) – für den Update-Vergleich mit dem Server.
-const appBuild = 25;
+const appBuild = 26;
 
 /// Neuerungen je Version (neueste zuerst).
 const changelog = <String, List<(IconData, String, String)>>{
+  '3.5.1': [
+    (Icons.phone_iphone_rounded, 'iPhone/iPad: wirklich ganzer Bildschirm', 'Der graue Balken unten in der App vom Home-Bildschirm ist jetzt auf allen Geräten weg'),
+  ],
   '3.5.0': [
     (Icons.text_fields_rounded, 'Neues Minispiel DART', 'Überbiete den Wurf deines Vorgängers – wer es nicht schafft, bekommt einen Buchstaben. Wer DART hat, ist raus. Auch mit Bot und online'),
     (Icons.phone_iphone_rounded, 'iPhone: ganzer Bildschirm', 'Als App vom Home-Bildschirm füllt Darts jetzt den ganzen Bildschirm – kein grauer Balken mehr unten'),
